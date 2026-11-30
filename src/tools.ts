@@ -33,7 +33,7 @@ import type { ResolvedSpan } from './blocks.js'
 import { estimateMiss } from './pricing.js'
 import type { MissEstimate } from './pricing.js'
 import { formatAnchor, parseAnchorArgument, stripAnchors } from './anchor.js'
-import { DEEP_SWEEP_TOKENS, formatTokens } from './prompt.js'
+import { DEEP_SWEEP_RATIO } from './prompt.js'
 import type { ResolvedConfig } from './config.js'
 import type { ReservationSource, WindowSource } from './window.js'
 
@@ -217,12 +217,12 @@ async function executeCompressInner(
     // 中文：沿用模型正在执行的提醒读数。工具调用自身的 assistant 消息可能让实时读数在
     // 提醒之后越过阈值；沿用更晚的读数会拒绝一条模型被告知是普通的调用。下一轮提醒会
     // 重新评估。
-    const remindedTokens = state.lastReminderTurn !== null
+    const remindedRatio = state.lastReminderTurn !== null
       && state.lastReminderTurn === state.openTurn
-      && state.lastReminderTokens > 0
-      ? state.lastReminderTokens
+      && state.lastReminderRatio > 0
+      ? state.lastReminderRatio
       : null
-    assertDeepSweep(state, span, remindedTokens ?? pressure.tokens)
+    assertDeepSweep(state, span, remindedRatio ?? pressure.ratio)
   }
   const estimate = estimateMiss(state, [span], [request.summary])
   assertCostGuards(deps.config, estimate)
@@ -328,23 +328,23 @@ function assertTurnStart(state: DecayState, retry?: CompressRetry): void {
 }
 
 /**
- * Enforce the deep-sweep policy once the used-token reading exceeds 384K.
+ * Enforce the deep-sweep policy once effective context exceeds 90%.
  *
- * This guard is deliberately decoupled from the 256K long-context performance
- * tier: the tier hint still starts at 256K, but a compression only has to sweep
- * from the first selectable anchor above 384K.
+ * This guard is deliberately decoupled from the performance tiers: the
+ * long-context hint still starts at 256K, but a compression only has to sweep
+ * from the first selectable anchor after effective context passes 90%.
  *
- * 中文：已用 token 超过 384K 时执行深扫策略。
- * 这个保护故意与 256K 的长上下文性能档位解耦：性能提示仍在 256K 开始，
- * 但只有超过 384K 时压缩才必须从第一个可选锚点开始。
+ * 中文：有效上下文超过 90% 时执行深扫策略。
+ * 这个保护故意与性能档位解耦：长上下文提示仍在 256K 开始，
+ * 但只有有效上下文超过 90% 时压缩才必须从第一个可选锚点开始。
  */
-function assertDeepSweep(state: DecayState, span: ResolvedSpan, tokens: number): void {
-  if (tokens <= DEEP_SWEEP_TOKENS) return
+function assertDeepSweep(state: DecayState, span: ResolvedSpan, ratio: number): void {
+  if (ratio <= DEEP_SWEEP_RATIO) return
   const required = state.nodes.findIndex(node => node.left !== null && isSelectableNode(node))
   if (required >= 0 && span.startIndex !== required) {
     const requiredHandle = state.nodes[required]!.left!
     throw new DecayError(
-      `compress：上下文已用超过 ${formatTokens(DEEP_SWEEP_TOKENS)}，这次压缩做深扫：from 必须选第一个锚点 ${formatAnchor(requiredHandle, 'O')}。`,
+      `compress：有效上下文已超过 ${(DEEP_SWEEP_RATIO * 100).toFixed(0)}%，这次压缩做深扫：from 必须选第一个锚点 ${formatAnchor(requiredHandle, 'O')}。`,
     )
   }
 }

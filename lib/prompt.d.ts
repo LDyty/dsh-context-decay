@@ -22,14 +22,16 @@ export declare const GUIDANCE = "\u4E0A\u4E0B\u6587\u81EA\u89C9\u538B\u7F29\u5DF
 export declare const TIER_LONG_CONTEXT_TOKENS = 256000;
 export declare const TIER_LOW_EFFICIENCY_TOKENS = 500000;
 /**
- * Used-token threshold at which compression becomes a deep sweep.
+ * Effective-window pressure at which compression becomes a deep sweep.
  *
- * Deliberately independent of the performance tiers: the long-context hint
- * starts at 256K, while the deep-sweep requirement starts at 384K.
- * 中文：压缩进入深扫的已用 token 阈值。
- * 故意与性能档位解耦：长上下文提示从 256K 开始，深扫要求从 384K 开始。
+ * The deep-sweep requirement is intentionally separate from the performance
+ * tiers: the long-context hint starts at 256K, while the deep sweep only starts
+ * once effective context exceeds 90%.
+ * 中文：压缩进入深扫的有效窗口压力阈值。
+ * 深扫要求故意与性能档位解耦：长上下文提示从 256K 开始，深扫只在有效上下文超过 90%
+ * 时触发。
  */
-export declare const DEEP_SWEEP_TOKENS = 384000;
+export declare const DEEP_SWEEP_RATIO = 0.9;
 /**
  * Minimum effective-window pressure for a new-turn reminder.
  * 中文：新回合提醒所需的最低有效窗口压力。
@@ -80,8 +82,8 @@ export interface ReminderInput {
     readonly ratio: number;
     /**
      * Handle of the first selectable anchor, named only above the deep-sweep
-     * used-token threshold (384K) so the model does not have to search for it.
-     * 中文：第一个可作起点锚点的句柄；只在已用 token 超过 384K 时点名，省去模型查找。
+     * effective-context threshold (90%) so the model does not have to search.
+     * 中文：第一个可作起点锚点的句柄；只在有效上下文超过 90% 时点名，省去模型查找。
      */
     readonly deepSweepAnchor?: string | null;
 }
@@ -89,6 +91,6 @@ export interface ReminderInput {
  * One minimal reminder: used tokens / effective window, percentage, and tier.
  * Above the deep-sweep threshold it also names the first `⟦O#…⟧` anchor.
  * 中文：一条自觉压缩提醒：已用 token/有效窗口、百分比和档位；
- * 已用 token 超过 384K 时再点名第一个 `⟦O#…⟧` 锚点。
+ * 有效上下文超过 90% 时再点名第一个 `⟦O#…⟧` 锚点。
  */
 export declare function reminderText(input: ReminderInput): string;

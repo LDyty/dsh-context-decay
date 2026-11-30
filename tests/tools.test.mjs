@@ -237,10 +237,10 @@ test('compress stops before an unanchored current-turn prefix', async () => {
   assert.deepEqual(anchorsOf(session), [block.left, block.right])
 })
 
-test('below the 384K deep-sweep threshold allows a later from anchor to the safe end', async () => {
+test('below the 90% deep-sweep threshold allows a later from anchor to the safe end', async () => {
   const session = longConversation(2)
   const anchors = anchorsOf(session)
-  const harnessed = harness(session, {}, { tokens: 150_000, ratio: 150_000 / 792_576 })
+  const harnessed = harness(session, {}, { tokens: 700_000, ratio: 0.89 })
   const result = await harnessed.call('compress', {
     from: anchors[2],
     summary: 'A suffix compression below the deep-sweep threshold.',
@@ -249,17 +249,17 @@ test('below the 384K deep-sweep threshold allows a later from anchor to the safe
   assert.equal(result.压缩.起点锚点, anchors[2])
 })
 
-test('above the 384K deep-sweep threshold requires the oldest visible anchor', async () => {
+test('above the 90% deep-sweep threshold requires the oldest visible anchor', async () => {
   const session = longConversation(2)
   const anchors = anchorsOf(session)
-  const harnessed = harness(session, {}, { tokens: 400_000, ratio: 400_000 / 792_576 })
+  const harnessed = harness(session, {}, { tokens: 750_000, ratio: 0.95 })
   await assert.rejects(
     harnessed.call('compress', {
       from: anchors[1],
       summary: 'A deep sweep that starts too late and leaves the oldest history behind.',
     }),
     (error) => {
-      assert.match(error.message, /上下文已用超过 384K.*第一个锚点/)
+      assert.match(error.message, /有效上下文已超过 90%.*第一个锚点/)
       assert.match(error.message, new RegExp(formatAnchor(anchors[0], 'O')))
       return true
     },
@@ -280,11 +280,11 @@ test('the deep-sweep guard follows the reminder reading for the same turn', asyn
   const anchors = anchorsOf(session)
   // Live pressure is already above the threshold, but the reminder this turn
   // was written below it; the model must be allowed to act on the reminder.
-  const harnessed = harness(session, {}, { tokens: 400_000, ratio: 400_000 / 792_576 })
+  const harnessed = harness(session, {}, { tokens: 750_000, ratio: 0.95 })
   const state = harnessed.cache.stateOf(session)
   assert.notEqual(state.openTurn, null)
   state.lastReminderTurn = state.openTurn
-  state.lastReminderTokens = 300_000
+  state.lastReminderRatio = 0.30
   const result = await harnessed.call('compress', {
     from: anchors[1],
     summary: 'A compression that was ordinary when the reminder was written.',
@@ -292,21 +292,21 @@ test('the deep-sweep guard follows the reminder reading for the same turn', asyn
   assert.equal(result.成功, true)
 })
 
-test('a reminder above the 384K threshold keeps the deep-sweep requirement', async () => {
+test('a reminder above the 90% threshold keeps the deep-sweep requirement', async () => {
   const session = longConversation(2)
   const anchors = anchorsOf(session)
   // Live pressure dropped, but the reminder the model saw was above threshold.
-  const harnessed = harness(session, {}, { tokens: 300_000, ratio: 300_000 / 792_576 })
+  const harnessed = harness(session, {}, { tokens: 300_000, ratio: 0.2 })
   const state = harnessed.cache.stateOf(session)
   assert.notEqual(state.openTurn, null)
   state.lastReminderTurn = state.openTurn
-  state.lastReminderTokens = 400_000
+  state.lastReminderRatio = 0.95
   await assert.rejects(
     harnessed.call('compress', {
       from: anchors[1],
       summary: 'A late start despite the reminder requiring a deep sweep.',
     }),
-    /上下文已用超过 384K.*第一个锚点/,
+    /有效上下文已超过 90%.*第一个锚点/,
   )
 })
 

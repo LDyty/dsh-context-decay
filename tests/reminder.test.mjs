@@ -9,7 +9,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  DEEP_SWEEP_TOKENS,
+  DEEP_SWEEP_RATIO,
   REMINDER_MIN_RATIO,
   TIER_LONG_CONTEXT_TOKENS,
   TIER_LOW_EFFICIENCY_TOKENS,
@@ -60,7 +60,7 @@ test('the reminder is short, includes the tier and its hint, and contains no too
   )
 })
 
-test('above the 384K deep-sweep threshold the reminder names the first O anchor', () => {
+test('above 90% effective context the reminder names the first O anchor', () => {
   const below = reminderText({
     tokens: 300_000,
     window: WINDOW,
@@ -71,24 +71,24 @@ test('above the 384K deep-sweep threshold the reminder names the first O anchor'
     below,
     '自觉压缩提醒:上下文已用300K/793K(37.85%)·长上下文（性能渐降，建议压缩）',
   )
-  assert.doesNotMatch(below, /上下文已用超过/)
+  assert.doesNotMatch(below, /有效上下文已超过/)
   assert.doesNotMatch(
     reminderText({
-      tokens: DEEP_SWEEP_TOKENS,
+      tokens: 713_318,
       window: WINDOW,
-      ratio: DEEP_SWEEP_TOKENS / WINDOW,
+      ratio: DEEP_SWEEP_RATIO,
       deepSweepAnchor: 'a8c5',
     }),
-    /上下文已用超过/,
+    /有效上下文已超过/,
   )
   assert.equal(
-    reminderText({ tokens: 400_000, window: WINDOW, ratio: 400_000 / WINDOW, deepSweepAnchor: 'a8c5' }),
-    '自觉压缩提醒:上下文已用400K/793K(50.47%)·长上下文（性能渐降，建议压缩）'
-    + '。上下文已用超过 384K，from 必须选第一个 O 锚点 ⟦O#a8c5⟧。',
+    reminderText({ tokens: 720_000, window: WINDOW, ratio: 720_000 / WINDOW, deepSweepAnchor: 'a8c5' }),
+    '自觉压缩提醒:上下文已用720K/793K(90.84%)·低效区（性能明显下降，优先压缩）'
+    + '。有效上下文已超过 90%，from 必须选第一个 O 锚点 ⟦O#a8c5⟧。',
   )
   assert.doesNotMatch(
-    reminderText({ tokens: 400_000, window: WINDOW, ratio: 400_000 / WINDOW }),
-    /上下文已用超过/,
+    reminderText({ tokens: 720_000, window: WINDOW, ratio: 720_000 / WINDOW }),
+    /有效上下文已超过/,
   )
 })
 
