@@ -1,6 +1,6 @@
 # dsh-context-decay（上下文自觉压缩）
 
-面向 DeepSeek Harness 的**模型驱动的自觉压缩**插件。技术包名保留 `dsh-context-decay`，用于兼容宿主补丁、profile 和既效路径；产品名与所效面向模型/用户的文案统一为「上下文自觉压缩」。
+面向 DeepSeek Harness 的**模型驱动的自觉压缩**插件。技术包名保留 `dsh-context-decay`，用于兼容宿主补丁、profile 和既有路径；产品名与所有面向模型/用户的文案统一为「上下文自觉压缩」。
 
 模型自己选择压缩时机和范围，并亲自写摘要；当前回合始终保留。压缩后原文被摘要替代，摘要就是唯一记录。
 
@@ -13,7 +13,7 @@
 - **带类型前缀的四字符锚点**：可作起点的模型可见消息前加 `⟦O#a8c5⟧`，tool 结果前加 `⟦R#a8c5⟧`；句柄仍是 4 位英文数字。只有工具调用、没有文本的 assistant 回合按设计没有锚点。
 - **确定性锚点池**：按持久 session id 预生成锚点池，同一会话内不重复发放；锚点不足低水位时自动扩池。被压缩区间内部的锚点回收进池，后续消息优先复用；摘要块保留左右边界作为自身句柄。
 - **模型选段**：模型调用 `compress`，只传一个起点锚点 `from`，把从 `from` 开始、到当前轮开始之前的所有历史压缩为高保真摘要；不额外发 summarizer 请求。当前轮始终保留，压缩终点由插件计算。
-- **只效 compress**：没效 `drop`、`decompress`、原文搜索或外部表；摘要必须自包含。
+- **只有 `compress`**：摘要必须自包含。
 - **工具结果可压**：同一 assistant tool-call 消息的全部结果作为一个整体压缩；边界按 tool-call 组对齐，工具会返回可操作的提示。
 - **当前回合保护**：活动回合及其工具结果保持原样；压缩终点固定在当前回合之前，模型只需选择 `from`。
 - **分层再压缩**：对已有摘要块再压 → tier 2；后续再压继续升 tier。
@@ -25,7 +25,7 @@
 
 - DeepSeek Harness **0.2.1-rc.2**，并应用
   [`patches/dsh-model-message-decoration.patch`](patches/dsh-model-message-decoration.patch)。
-  原生 DSH 没效这个装饰接缝；没效运行时回退。只安装插件不够，必须重建宿主。
+  原生 DSH 没有这个装饰接缝；没有运行时回退。只安装插件不够，必须重建宿主。
 - Node.js **>= 22.19**。
 - Web profile；客户端依赖 `package.json` 中列出的 sidebar/session/locale UI 包。
 - bundle patch 关闭官方**自动**压缩（`compaction-basic.auto: false`），保留手动
@@ -85,7 +85,7 @@ compress({from:"#a8c5", summary:"……"})
 | `enabled`                    | `true`               | 启用插件。                              |
 | `contextWindowTokens`        | 路由值                 | 覆盖总窗口。                            |
 | `reservedOutputTokens`       | 路由值                 | 覆盖输出预留。                          |
-| `defaultContextWindowTokens` | `200000`             | 路由没效窗口时的回退值。                |
+| `defaultContextWindowTokens` | `200000`             | 路由没有窗口时的回退值。                |
 | `minSummaryChars`            | `20`                 | 摘要最小长度。                          |
 | `maxSummaryChars`            | `10000`              | 摘要最大长度。                          |
 | `maxMissTokens`              | `null`               | 可选一次性未命中 guard。                |
@@ -107,8 +107,8 @@ compress({from:"#a8c5", summary:"……"})
 
 ## 限制与非目标
 
-- **不可恢复**：没效 decompress、搜索或 spill 归档；这是刻意取舍。
-- **需要宿主补丁**：装饰接缝不在上游；没效补丁无法安全展示锚点或 replay 锚点。
+- **不可恢复**：没有 decompress、搜索或 spill 归档；这是刻意取舍。
+- **需要宿主补丁**：装饰接缝不在上游；没有补丁无法安全展示锚点或 replay 锚点。
 - **不自动压缩**：提醒只是建议；模型可以忽略。官方自动策略已关闭，但手动 `/compact` 仍然可用。
 - **`/compact` 是手动兜底**：它走官方后端并写官方 checkpoint，不是 context-decay 的 tier 块；只在会话已经大到无法正常请求时使用。
 - **手动安装，不是市场包**：市场索引无法表达宿主补丁要求，`engines.dsh` 也无法区分打过补丁的宿主和原生宿主。
