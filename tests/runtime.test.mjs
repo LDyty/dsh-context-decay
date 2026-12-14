@@ -71,7 +71,7 @@ test('new turns remind only at or above 20% effective pressure', async () => {
   const first = await preStep(listeners, session)
   assert.equal(first.messages.length, 1)
   assert.equal(first.messages[0].source.reason, 'turn-start')
-  assert.equal(first.messages[0].content[0].text, '自觉压缩提醒:上下文已用12K/60K(20.00%)·普通（余量充足）')
+  assert.equal(first.messages[0].content[0].text, '这是新的一轮开始，立即考虑一次是否压缩历史。')
 
   const sameTurn = await preStep(listeners, session)
   assert.equal(sameTurn.messages, undefined)
@@ -82,7 +82,7 @@ test('new turns remind only at or above 20% effective pressure', async () => {
   assert.equal(nextTurn.messages[0].source.reason, 'turn-start')
 })
 
-test('above 90% effective context the reminder names the first O anchor', async () => {
+test('above 90% effective context the reminder appends the first O anchor', async () => {
   const session = new FakeSession({ contextWindow: 792_576 })
   session.turnStart()
   session.user('first question')
@@ -100,7 +100,7 @@ test('above 90% effective context the reminder names the first O anchor', async 
     && (node.block || node.role === 'user' || node.role === 'assistant'))
   assert.ok(first !== undefined && first.left !== null)
   const text = result.messages[0].content[0].text
-  assert.match(text, /有效上下文已超过 90%，from 必须选第一个 O 锚点 /)
+  assert.match(text, /当前有效窗口压力下，from 只能选第一个 O 锚点 /)
   assert.ok(text.includes(formatAnchor(first.left, 'O')))
 })
 
