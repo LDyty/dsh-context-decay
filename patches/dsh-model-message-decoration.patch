@@ -1,16 +1,16 @@
 diff --git a/packages/core/agent-loop/src/agent.ts b/packages/core/agent-loop/src/agent.ts
-index adf2e33ddc..cc3069ebc3 100644
+index 6b8ec17d40..c5eaf59a7c 100644
 --- a/packages/core/agent-loop/src/agent.ts
 +++ b/packages/core/agent-loop/src/agent.ts
-@@ -34,6 +34,7 @@ import type { PromptAssembly } from '@deepseek-ai/dsh-system-prompt'
- import type {} from '@deepseek-ai/dsh-session-projection'
+@@ -38,6 +38,7 @@ import { ToolBatchExecutionError } from '@deepseek-ai/dsh-tools'
+ import { ToolStep } from '@deepseek-ai/dsh-tools/pipeline'
  import type { Context } from '@deepseek-ai/cordis'
- import { ReactLoopInbox } from './inbox.ts'
+ import { ReactLoopInbox, type InboxProjectionState } from './inbox.ts'
 +import type { ModelMessageDecorationService } from './message-decoration.ts'
  import { RuntimeContextProjection } from './runtime-context.ts'
  import { AssistantStreamAttempt } from './assistant-stream.ts'
- import { SystemPromptProjection } from './runtime-context.ts'
-@@ -465,17 +466,20 @@ export class ReactLoopAgent implements Agent {
+ 
+@@ -484,17 +485,20 @@ export class ReactLoopAgent implements Agent {
            if (signal.aborted) {
              const content = live.interruptedBlocks()
              if (content.length > 0) {
@@ -39,7 +39,7 @@ index adf2e33ddc..cc3069ebc3 100644
                  interrupted: true,
                  ...live.usage === undefined ? {} : { usage: live.usage },
                  stream: live.stream,
-@@ -534,19 +538,21 @@ export class ReactLoopAgent implements Agent {
+@@ -553,19 +557,21 @@ export class ReactLoopAgent implements Agent {
              ...live.replayState !== undefined ? { replayState: live.replayState } : {},
            },
          })
@@ -61,9 +61,9 @@ index adf2e33ddc..cc3069ebc3 100644
 -        const toolCalls = message.content.filter(block => block.type === 'tool-call')
 +        const toolCalls = committed.content.filter(block => block.type === 'tool-call')
          if (toolCalls.length === 0) return { kind: 'completed' }
-         const { concluded } = await executeToolCalls(
-           this.loopCtx, turn, step, toolCalls, signal,
-@@ -686,15 +692,20 @@ export class ReactLoopAgent implements Agent {
+         const maxParallelToolCalls = this.loopCtx.agentLoop.config.maxParallelToolCalls.get()
+         try {
+@@ -708,15 +714,20 @@ export class ReactLoopAgent implements Agent {
      // canonicalHeader is shallow; append logs a detached snapshot, not these local values.
      deepFreeze(header)
      const boundaryMessages = session.deriveMessages()
@@ -141,10 +141,10 @@ index 0000000000..3bc999adcc
 +  sanitizeAssistantMessage?(session: Session, message: AssistantMessage): AssistantMessage
 +}
 diff --git a/packages/llm/token-meter/src/index.ts b/packages/llm/token-meter/src/index.ts
-index f721d26219..9901ea5b16 100644
+index 946a7ca19f..623ba1a80f 100644
 --- a/packages/llm/token-meter/src/index.ts
 +++ b/packages/llm/token-meter/src/index.ts
-@@ -139,6 +139,10 @@ export class TokenMeter extends Service {
+@@ -143,6 +143,10 @@ export class TokenMeter extends Service {
     * pricing; the node set always describes the current session surface. Every
     * call clones those positional nodes, so measurement is O(surface).
     *
@@ -155,7 +155,7 @@ index f721d26219..9901ea5b16 100644
     * @param session - session to replay through its current durable tail.
     * @param requestHeader - optional effective request envelope replacing the latest logged header.
     * @returns a detached deeply immutable pressure and surface measurement.
-@@ -180,12 +184,23 @@ export class TokenMeter extends Service {
+@@ -184,12 +188,23 @@ export class TokenMeter extends Service {
        surfaceDeltaTokens = 0
      }
  
@@ -194,10 +194,10 @@ index 487e031385..5e9b3fdfec 100644
    readonly surfaceTokens: number
    /** Current surface nodes in positional head-to-tail order. */
 diff --git a/packages/llm/token-meter/tests/token-meter.spec.ts b/packages/llm/token-meter/tests/token-meter.spec.ts
-index f207905573..0bc95a3c45 100644
+index 94c3f9565b..3081ac90c7 100644
 --- a/packages/llm/token-meter/tests/token-meter.spec.ts
 +++ b/packages/llm/token-meter/tests/token-meter.spec.ts
-@@ -169,6 +169,7 @@ describe('TokenMeter pricing', () => {
+@@ -188,6 +188,7 @@ describe('TokenMeter pricing', () => {
        baseline: { kind: 'none', tokens: 0 },
        surfaceDeltaTokens: 0,
        totalTokens: 0,

@@ -3,8 +3,7 @@
 
 本补丁增加一个最小的宿主接缝，让插件可以装饰发给模型的消息，并在 assistant 回复落盘前清理它复制过来的锚点。会话日志只接收清理后的回复。
 
-- **基线**：DeepSeek Harness 0.2.1-rc.2（`687f282e86`）；补丁也可应用到
-  `3cdd553ac8`，该 commit 仅改动 `llm-deepseek` 的工具参数解析。
+- **基线**：DeepSeek Harness 0.3.0-rc.2（tag `dsh-v0.3.0-rc.2`，`3c8592f541`）。
 - **补丁文件**：`dsh-model-message-decoration.patch`。
 - **规模**：5 个文件，+90 / -14。
 - **请求组装**：插件可以给请求加 `⟦O#a8c5⟧` / `⟦R#a8c5⟧` 形式的锚点。

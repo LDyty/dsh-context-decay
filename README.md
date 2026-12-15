@@ -23,10 +23,10 @@
 
 ## 环境要求
 
-- DeepSeek Harness **0.2.1-rc.2**，并应用
+- DeepSeek Harness **0.3.0-rc.2**（tag `dsh-v0.3.0-rc.2`），并应用
   [`patches/dsh-model-message-decoration.patch`](patches/dsh-model-message-decoration.patch)。
   原生 DSH 没有这个装饰接缝；没有运行时回退。只安装插件不够，必须重建宿主。
-- Node.js **>= 22.19**。
+- Node.js **^24.22.3 或 >=26.13.1**（DSH 0.3.0-rc.2 的宿主引擎要求）。
 - Web profile；客户端依赖 `package.json` 中列出的 sidebar/session/locale UI 包。
 - bundle patch 关闭官方**自动**压缩（`compaction-basic.auto: false`），保留手动
   `/compact`，并关闭原位 surface 改写器（`tool-result-pruner`、`image-offload`）。
@@ -113,6 +113,7 @@ compress({from:"#a8c5", summary:"……"})
 - **`/compact` 是手动兜底**：它走官方后端并写官方 checkpoint，不是 context-decay 的 tier 块；只在会话已经大到无法正常请求时使用。
 - **手动安装，不是市场包**：市场索引无法表达宿主补丁要求，`engines.dsh` 也无法区分打过补丁的宿主和原生宿主。
 - **一个 profile 只配置一个压缩后端**：与其他压缩后端或原地 surface 改写器同时运行时，重放和 tool-call 配对更容易失稳。
+- **带 agent preset 的 profile 需要改 preset**：bundle patch 和 profile overlay 的 id 只覆盖 host 层行；preset 内部的 `compaction-basic` / `tool-result-pruner` 不会被关闭。请在该 preset 中移除自动压缩组，只保留 `compaction-basic.auto: false` 和 `command-compact`（`dsh-home-test1` 的 `standard-no-compaction` 是示例），否则 preset 会与插件同时改写 surface。
 - **replay 依赖当前事件格式**：压缩重放依赖当前 `surfaceOp` 和 compaction 事件形状。
 
 ## 开发

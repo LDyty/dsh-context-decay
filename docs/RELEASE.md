@@ -44,7 +44,7 @@ tarball 时，必须同时带上 [`docs/INSTALL.md`](INSTALL.md) 的补丁说明
   - tarball 内的 `patches/dsh-model-message-decoration.patch` 为 LF；
 - [ ] 把打包后的 tarball 安装到**已打补丁**的 DSH checkout 上的干净 profile，验证面板、
       工具、锚点、提醒和审计。
-- [ ] 验证补丁能应用到干净的 0.2.1-rc.2 checkout，宿主能重建，并且在未打补丁的宿主上
+- [ ] 验证补丁能应用到干净的 0.3.0-rc.2 checkout，宿主能重建，并且在未打补丁的宿主上
       插件会显式失败。
 - [ ] 验证卸载/重装，以及已有会话的 replay。
 
