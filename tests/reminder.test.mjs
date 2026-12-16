@@ -1,15 +1,15 @@
 /**
  * Minimal reminders: one per new turn, only at or above 20% effective pressure,
- * a short turn-start nudge, plus the first-anchor constraint above 90%.
+ * a short turn-start nudge, plus a required compression above 90%.
  *
  * 中文：自觉压缩提醒：每个新回合一条，仅有效窗口压力达到 20% 时注入；
- * 正文是一句简短的回合开始提示，超过 90% 时再追加第一个 O 锚点约束。
+ * 正文是一句简短的回合开始提示，超过 90% 时再要求先压缩一次再继续做事。
  */
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  DEEP_SWEEP_RATIO,
+  HIGH_PRESSURE_RATIO,
   REMINDER_MIN_RATIO,
   TIER_LONG_CONTEXT_TOKENS,
   TIER_LOW_EFFICIENCY_TOKENS,
@@ -47,10 +47,10 @@ test('tiers are based on used tokens, not the effective-window ratio', () => {
 })
 
 test('the reminder is a short new-turn prompt with no token or tier detail', () => {
-  const base = '这是新的一轮开始，立即考虑一次是否压缩历史。'
+  const base = '必须先考虑一次是否压缩历史再继续做事。'
   const text = reminderText({ tokens: 108_000, window: WINDOW, ratio: 108_000 / WINDOW })
   assert.equal(text, base)
-  assert.doesNotMatch(text, /自觉压缩提醒|来自自觉压缩工具|compress|spans|摘要|锚点|必须|请|token|百分比|普通|长上下文|低效区/)
+  assert.doesNotMatch(text, /自觉压缩提醒|来自自觉压缩工具|compress|spans|摘要|锚点|请|token|百分比|普通|长上下文|低效区/)
   assert.equal(
     reminderText({ tokens: 300_000, window: WINDOW, ratio: 300_000 / WINDOW }),
     base,
@@ -61,33 +61,25 @@ test('the reminder is a short new-turn prompt with no token or tier detail', () 
   )
 })
 
-test('above 90% effective context the reminder appends the first O anchor', () => {
-  const base = '这是新的一轮开始，立即考虑一次是否压缩历史。'
-  const below = reminderText({
-    tokens: 300_000,
-    window: WINDOW,
-    ratio: 300_000 / WINDOW,
-    deepSweepAnchor: 'a8c5',
-  })
+test('above 90% effective context the reminder requires one compression', () => {
+  const base = '必须先考虑一次是否压缩历史再继续做事。'
+  const below = reminderText({ tokens: 300_000, window: WINDOW, ratio: 300_000 / WINDOW })
   assert.equal(below, base)
-  assert.doesNotMatch(below, /当前有效窗口压力下/)
+  assert.doesNotMatch(below, /有效窗口已大于90%/)
   assert.equal(
     reminderText({
       tokens: 713_318,
       window: WINDOW,
-      ratio: DEEP_SWEEP_RATIO,
-      deepSweepAnchor: 'a8c5',
+      ratio: HIGH_PRESSURE_RATIO,
     }),
     base,
   )
+  const above = reminderText({ tokens: 720_000, window: WINDOW, ratio: 720_000 / WINDOW })
   assert.equal(
-    reminderText({ tokens: 720_000, window: WINDOW, ratio: 720_000 / WINDOW, deepSweepAnchor: 'a8c5' }),
-    base + '当前有效窗口压力下，from 只能选第一个 O 锚点 ⟦O#a8c5⟧。',
+    above,
+    '有效窗口已大于90%，必须先压缩一次再继续做事。',
   )
-  assert.equal(
-    reminderText({ tokens: 720_000, window: WINDOW, ratio: 720_000 / WINDOW }),
-    base,
-  )
+  assert.doesNotMatch(above, /锚点|from/)
 })
 
 test('token formatting stays compact', () => {
@@ -104,7 +96,7 @@ test('a folded notice restores the last reminder from the session log', () => {
   session.append('user/message', {
     id: 'notice-1',
     role: 'user',
-    content: [{ type: 'text', text: '这是新的一轮开始，立即考虑一次是否压缩历史。' }],
+    content: [{ type: 'text', text: '必须先考虑一次是否压缩历史再继续做事。' }],
     source: { kind: 'context-decay', form: 'notice', atTokens: 1234, ratio: 0.0017 },
   }, { surfaceOp: 'append' })
   const state = foldSession(session)

@@ -22,7 +22,6 @@ import type {
   ToolRegistryLike,
   ToolRunContextLike,
 } from './types.js'
-import { isSelectableNode } from './state.js'
 import type { DecayState, NodeRecord } from './state.js'
 import {
   DecayError,
@@ -32,8 +31,7 @@ import {
 import type { ResolvedSpan } from './blocks.js'
 import { estimateMiss } from './pricing.js'
 import type { MissEstimate } from './pricing.js'
-import { formatAnchor, parseAnchorArgument, stripAnchors } from './anchor.js'
-import { DEEP_SWEEP_RATIO } from './prompt.js'
+import { parseAnchorArgument, stripAnchors } from './anchor.js'
 import type { ResolvedConfig } from './config.js'
 import type { ReservationSource, WindowSource } from './window.js'
 
@@ -67,11 +65,6 @@ export interface PressureReading {
 export interface ToolDeps {
   readonly config: ResolvedConfig
   readonly stateOf: (session: SessionLike) => DecayState
-  /**
-   * Optional pressure reader used by the deep-sweep guard.
-   * 中文：深扫保护使用的可选压力读取器。
-   */
-  readonly pressure?: (session: SessionLike, state: DecayState) => PressureReading
   /**
    * Optional human-readable session name for diagnostics.
    * 中文：诊断用的可选会话名称。
@@ -208,22 +201,6 @@ async function executeCompressInner(
   const state = deps.stateOf(session)
   const span = resolveSpan(state, request.from)
   assertTurnStart(state, retryStateOf(session, state, retries))
-  const pressure = deps.pressure?.(session, state)
-  if (pressure !== undefined) {
-    // Match the reminder the model is acting on. The tool call's own assistant
-    // message can push the live measurement across the threshold after the
-    // reminder was written; using that later reading would reject a call the
-    // model was told was ordinary. The next turn's reminder re-evaluates.
-    // 中文：沿用模型正在执行的提醒读数。工具调用自身的 assistant 消息可能让实时读数在
-    // 提醒之后越过阈值；沿用更晚的读数会拒绝一条模型被告知是普通的调用。下一轮提醒会
-    // 重新评估。
-    const remindedRatio = state.lastReminderTurn !== null
-      && state.lastReminderTurn === state.openTurn
-      && state.lastReminderRatio > 0
-      ? state.lastReminderRatio
-      : null
-    assertDeepSweep(state, span, remindedRatio ?? pressure.ratio)
-  }
   const estimate = estimateMiss(state, [span], [request.summary])
   assertCostGuards(deps.config, estimate)
   markWrite()
@@ -325,28 +302,6 @@ function assertTurnStart(state: DecayState, retry?: CompressRetry): void {
   throw new DecayError(
     'compress：压缩只在每个新回合开始时进行。当前回合已经产生过工具结果或多次 assistant 输出，请在下一回合开始再压缩。',
   )
-}
-
-/**
- * Enforce the deep-sweep policy once effective context exceeds 90%.
- *
- * This guard is deliberately decoupled from the performance tiers: the
- * long-context hint still starts at 256K, but a compression only has to sweep
- * from the first selectable anchor after effective context passes 90%.
- *
- * 中文：有效上下文超过 90% 时执行深扫策略。
- * 这个保护故意与性能档位解耦：长上下文提示仍在 256K 开始，
- * 但只有有效上下文超过 90% 时压缩才必须从第一个可选锚点开始。
- */
-function assertDeepSweep(state: DecayState, span: ResolvedSpan, ratio: number): void {
-  if (ratio <= DEEP_SWEEP_RATIO) return
-  const required = state.nodes.findIndex(node => node.left !== null && isSelectableNode(node))
-  if (required >= 0 && span.startIndex !== required) {
-    const requiredHandle = state.nodes[required]!.left!
-    throw new DecayError(
-      `compress：有效上下文已超过 ${(DEEP_SWEEP_RATIO * 100).toFixed(0)}%，这次压缩做深扫：from 必须选第一个锚点 ${formatAnchor(requiredHandle, 'O')}。`,
-    )
-  }
 }
 
 /**

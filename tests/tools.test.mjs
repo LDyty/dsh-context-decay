@@ -7,14 +7,13 @@ import { registerTools } from '../lib/tools.js'
 import { formatAnchor } from '../lib/anchor.js'
 import { anchorDecorations, applyDecoration } from '../lib/render.js'
 
-function harness(session, overrides = {}, pressure = null) {
+function harness(session, overrides = {}) {
   const ctx = fakePluginContext()
   const cache = new StateCache()
   const config = resolveConfig({ minSummaryChars: 20, maxSummaryChars: 10_000, ...overrides })
   registerTools(ctx, {
     config,
     stateOf: subject => cache.stateOf(subject),
-    ...(pressure === null ? {} : { pressure: () => pressure }),
     log: () => {},
   })
   const tools = Object.fromEntries(ctx.registered.map(definition => [definition.name, definition]))
@@ -237,77 +236,16 @@ test('compress stops before an unanchored current-turn prefix', async () => {
   assert.deepEqual(anchorsOf(session), [block.left, block.right])
 })
 
-test('below the 90% deep-sweep threshold allows a later from anchor to the safe end', async () => {
+test('compress accepts any O anchor as from regardless of pressure', async () => {
   const session = longConversation(2)
   const anchors = anchorsOf(session)
-  const harnessed = harness(session, {}, { tokens: 700_000, ratio: 0.89 })
+  const harnessed = harness(session)
   const result = await harnessed.call('compress', {
     from: anchors[2],
-    summary: 'A suffix compression below the deep-sweep threshold.',
+    summary: 'A suffix compression that starts at a later anchor.',
   })
   assert.equal(result.成功, true)
   assert.equal(result.压缩.起点锚点, anchors[2])
-})
-
-test('above the 90% deep-sweep threshold requires the oldest visible anchor', async () => {
-  const session = longConversation(2)
-  const anchors = anchorsOf(session)
-  const harnessed = harness(session, {}, { tokens: 750_000, ratio: 0.95 })
-  await assert.rejects(
-    harnessed.call('compress', {
-      from: anchors[1],
-      summary: 'A deep sweep that starts too late and leaves the oldest history behind.',
-    }),
-    (error) => {
-      assert.match(error.message, /有效上下文已超过 90%.*第一个锚点/)
-      assert.match(error.message, new RegExp(formatAnchor(anchors[0], 'O')))
-      return true
-    },
-  )
-  // Simulate the host recording the failed call and the model retrying.
-  // 中文：模拟宿主记录失败调用，以及模型再次重试。
-  session.toolResult('call-compress', 'compress：这次压缩做深扫，from 必须选第一个锚点开始')
-  session.assistant({ toolCalls: [{ id: 'call-compress-2', name: 'compress' }] })
-  const result = await harnessed.call('compress', {
-    from: anchors[0],
-    summary: 'A deep sweep from the oldest visible anchor through the safe end.',
-  })
-  assert.equal(result.成功, true)
-})
-
-test('the deep-sweep guard follows the reminder reading for the same turn', async () => {
-  const session = longConversation(2)
-  const anchors = anchorsOf(session)
-  // Live pressure is already above the threshold, but the reminder this turn
-  // was written below it; the model must be allowed to act on the reminder.
-  const harnessed = harness(session, {}, { tokens: 750_000, ratio: 0.95 })
-  const state = harnessed.cache.stateOf(session)
-  assert.notEqual(state.openTurn, null)
-  state.lastReminderTurn = state.openTurn
-  state.lastReminderRatio = 0.30
-  const result = await harnessed.call('compress', {
-    from: anchors[1],
-    summary: 'A compression that was ordinary when the reminder was written.',
-  })
-  assert.equal(result.成功, true)
-})
-
-test('a reminder above the 90% threshold keeps the deep-sweep requirement', async () => {
-  const session = longConversation(2)
-  const anchors = anchorsOf(session)
-  // Live pressure dropped, but the reminder the model saw was above threshold.
-  const harnessed = harness(session, {}, { tokens: 300_000, ratio: 0.2 })
-  const state = harnessed.cache.stateOf(session)
-  assert.notEqual(state.openTurn, null)
-  state.lastReminderTurn = state.openTurn
-  state.lastReminderRatio = 0.95
-  await assert.rejects(
-    harnessed.call('compress', {
-      from: anchors[1],
-      summary: 'A late start despite the reminder requiring a deep sweep.',
-    }),
-    /有效上下文已超过 90%.*第一个锚点/,
-  )
 })
 
 test('compression only starts a new turn', async () => {
@@ -315,7 +253,7 @@ test('compression only starts a new turn', async () => {
   const anchors = anchorsOf(session)
   session.toolResult('call-compress', 'tool output from the current turn')
   session.assistant({ toolCalls: [{ id: 'call-compress-2', name: 'compress' }] })
-  const harnessed = harness(session, {}, { tokens: 400_000, ratio: 400_000 / 792_576 })
+  const harnessed = harness(session)
   await assert.rejects(
     harnessed.call('compress', {
       from: anchors[0],
@@ -329,7 +267,7 @@ test('compression only starts a new turn', async () => {
 test('a failed compression at turn start can be retried in the same turn', async () => {
   const session = longConversation(1)
   const anchors = anchorsOf(session)
-  const harnessed = harness(session, {}, { tokens: 150_000, ratio: 150_000 / 792_576 })
+  const harnessed = harness(session)
   await assert.rejects(
     harnessed.call('compress', {}),
     /from 必须是/,
@@ -349,7 +287,7 @@ test('a failed compression at turn start can be retried in the same turn', async
 test('a non-compress tool result after a failure still rejects the retry', async () => {
   const session = longConversation(1)
   const anchors = anchorsOf(session)
-  const harnessed = harness(session, {}, { tokens: 150_000, ratio: 150_000 / 792_576 })
+  const harnessed = harness(session)
   await assert.rejects(harnessed.call('compress', {}), /from 必须是/)
   session.toolResult('call-compress', 'compress：from 必须是类似 ⟦O#a8c5⟧ 的锚点')
   session.assistant({ toolCalls: [{ id: 'call-other', name: 'query' }] })
@@ -368,7 +306,7 @@ test('a non-compress tool result after a failure still rejects the retry', async
 test('the fixed end stops before the protected current turn', async () => {
   const session = longConversation(2)
   const anchors = anchorsOf(session)
-  const harnessed = harness(session, {}, { tokens: 150_000, ratio: 150_000 / 792_576 })
+  const harnessed = harness(session)
   const result = await harnessed.call('compress', {
     from: anchors[0],
     summary: 'The whole consumed history is folded through the safe boundary.',

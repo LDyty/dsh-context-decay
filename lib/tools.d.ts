@@ -46,11 +46,6 @@ export interface ToolDeps {
     readonly config: ResolvedConfig;
     readonly stateOf: (session: SessionLike) => DecayState;
     /**
-     * Optional pressure reader used by the deep-sweep guard.
-     * 中文：深扫保护使用的可选压力读取器。
-     */
-    readonly pressure?: (session: SessionLike, state: DecayState) => PressureReading;
-    /**
      * Optional human-readable session name for diagnostics.
      * 中文：诊断用的可选会话名称。
      */

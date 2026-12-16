@@ -9,8 +9,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FakeSession, foldSession } from './helpers.mjs'
-import { formatAnchor } from '../lib/anchor.js'
+import { FakeSession } from './helpers.mjs'
 import { apply } from '../lib/index.js'
 
 function fakeContext(sessions, measurements) {
@@ -71,7 +70,7 @@ test('new turns remind only at or above 20% effective pressure', async () => {
   const first = await preStep(listeners, session)
   assert.equal(first.messages.length, 1)
   assert.equal(first.messages[0].source.reason, 'turn-start')
-  assert.equal(first.messages[0].content[0].text, '这是新的一轮开始，立即考虑一次是否压缩历史。')
+  assert.equal(first.messages[0].content[0].text, '必须先考虑一次是否压缩历史再继续做事。')
 
   const sameTurn = await preStep(listeners, session)
   assert.equal(sameTurn.messages, undefined)
@@ -82,7 +81,7 @@ test('new turns remind only at or above 20% effective pressure', async () => {
   assert.equal(nextTurn.messages[0].source.reason, 'turn-start')
 })
 
-test('above 90% effective context the reminder appends the first O anchor', async () => {
+test('above 90% effective context the reminder requires one compression', async () => {
   const session = new FakeSession({ contextWindow: 792_576 })
   session.turnStart()
   session.user('first question')
@@ -95,13 +94,12 @@ test('above 90% effective context the reminder appends the first O anchor', asyn
 
   const result = await preStep(listeners, session)
   assert.equal(result.messages.length, 1)
-  const state = foldSession(session)
-  const first = state.nodes.find(node => node.left !== null
-    && (node.block || node.role === 'user' || node.role === 'assistant'))
-  assert.ok(first !== undefined && first.left !== null)
   const text = result.messages[0].content[0].text
-  assert.match(text, /当前有效窗口压力下，from 只能选第一个 O 锚点 /)
-  assert.ok(text.includes(formatAnchor(first.left, 'O')))
+  assert.equal(
+    text,
+    '有效窗口已大于90%，必须先压缩一次再继续做事。',
+  )
+  assert.doesNotMatch(text, /锚点|from/)
 })
 
 test('each session view keeps its own pressure after switching sessions', async () => {

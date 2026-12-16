@@ -11,8 +11,6 @@
  * 必须遵守的硬性保护用肯定句式明确写出。
  */
 
-import { formatAnchor } from './anchor.js'
-
 /**
  * System-prompt guidance contributed while the plugin is enabled.
  * 中文：插件启用时贡献到 system prompt 的 guidance 文本。
@@ -48,16 +46,15 @@ export const TIER_LONG_CONTEXT_TOKENS = 256_000
 export const TIER_LOW_EFFICIENCY_TOKENS = 500_000
 
 /**
- * Effective-window pressure at which compression becomes a deep sweep.
- *
- * The deep-sweep requirement is intentionally separate from the performance
- * tiers: the long-context hint starts at 256K, while the deep sweep only starts
+ * Effective-window pressure above which the turn-start reminder requires one
+ * compression before continuing. It stays independent of the performance tiers:
+ * the long-context hint starts at 256K, while this stronger reminder only starts
  * once effective context exceeds 90%.
- * 中文：压缩进入深扫的有效窗口压力阈值。
- * 深扫要求故意与性能档位解耦：长上下文提示从 256K 开始，深扫只在有效上下文超过 90%
+ * 中文：回合开始提醒要求先压缩一次再继续做事的有效窗口压力阈值。
+ * 该阈值与性能档位独立：长上下文提示从 256K 开始，更强的提醒只在有效上下文超过 90%
  * 时触发。
  */
-export const DEEP_SWEEP_RATIO = 0.90
+export const HIGH_PRESSURE_RATIO = 0.90
 
 /**
  * Minimum effective-window pressure for a new-turn reminder.
@@ -132,22 +129,15 @@ export interface ReminderInput {
   readonly tokens: number
   readonly window: number
   readonly ratio: number
-  /**
-   * Handle of the first selectable anchor, named only above the deep-sweep
-   * effective-context threshold (90%) so the model does not have to search.
-   * 中文：第一个可作起点锚点的句柄；只在有效上下文超过 90% 时点名，省去模型查找。
-   */
-  readonly deepSweepAnchor?: string | null
 }
 
 /**
- * One minimal turn-start reminder. Above 90% effective pressure it also names
- * the first selectable `⟦O#…⟧` anchor.
- * 中文：一条极简的回合开始提醒；有效窗口压力超过 90% 时再点名第一个可选锚点。
+ * One minimal turn-start reminder. Above 90% effective pressure it also
+ * requires one compression before continuing.
+ * 中文：一条极简的回合开始提醒；有效窗口压力超过 90% 时再要求先压缩一次再继续做事。
  */
 export function reminderText(input: ReminderInput): string {
-  const base = '这是新的一轮开始，立即考虑一次是否压缩历史。'
-  const anchor = input.deepSweepAnchor
-  if (input.ratio <= DEEP_SWEEP_RATIO || anchor === undefined || anchor === null || anchor === '') return base
-  return `${base}当前有效窗口压力下，from 只能选第一个 O 锚点 ${formatAnchor(anchor, 'O')}。`
+  const base = '必须先考虑一次是否压缩历史再继续做事。'
+  if (input.ratio <= HIGH_PRESSURE_RATIO) return base
+  return '有效窗口已大于90%，必须先压缩一次再继续做事。'
 }

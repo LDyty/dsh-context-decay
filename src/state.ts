@@ -206,11 +206,8 @@ export interface DecayState {
    */
   lastReminderTokens: number
   /**
-   * Effective-window ratio shown by the latest reminder in this turn. The
-   * compression tool reuses it so the deep-sweep guard matches what the model
-   * was told.
-   * 中文：本回合最新提醒展示的有效窗口占比。压缩工具复用它，使深扫保护与模型看到的
-   * 读数一致。
+   * Effective-window ratio recorded by the latest reminder in this turn.
+   * 中文：本回合最新提醒记录的有效窗口占比（诊断用）。
    */
   lastReminderRatio: number
   usage: UsageSnapshot | null

@@ -12,7 +12,7 @@ import { fakePluginContext } from './helpers.mjs'
 import { StateCache } from '../lib/state.js'
 import { resolveConfig } from '../lib/config.js'
 import { registerTools } from '../lib/tools.js'
-import { DEEP_SWEEP_RATIO, GUIDANCE } from '../lib/prompt.js'
+import { GUIDANCE, HIGH_PRESSURE_RATIO } from '../lib/prompt.js'
 
 function toolDefinitions() {
   const ctx = fakePluginContext()
@@ -46,7 +46,7 @@ test('guidance is concise and explains anchors, the single from boundary, and th
   assert.doesNotMatch(GUIDANCE, /32\.30|256K\/793K|384K|90%/)
   assert.doesNotMatch(GUIDANCE, /未超过时可选任意锚点/)
   assert.doesNotMatch(GUIDANCE, /上下文中的锚点|上下文中的消息锚点|可见消息锚点|可见锚点|最老/)
-  assert.equal(DEEP_SWEEP_RATIO, 0.90)
+  assert.equal(HIGH_PRESSURE_RATIO, 0.90)
   assert.match(GUIDANCE, /没有原文时读者还能继续吗/)
   assert.match(GUIDANCE, /摘要本身会被再次压缩/)
   assert.doesNotMatch(GUIDANCE, /已有摘要|更高层级|更高 tier/)
