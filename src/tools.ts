@@ -32,7 +32,7 @@ import {
 import type { CompressionStarts, ResolvedSpan } from './blocks.js'
 import { estimateMiss } from './pricing.js'
 import type { MissEstimate } from './pricing.js'
-import { parseAnchorArgument, stripAnchors } from './anchor.js'
+import { parseAnchorArgument, stripAnchors, SUMMARY_ANCHOR_MARKER } from './anchor.js'
 import { stripLeadingSummaryMarker } from './render.js'
 import { compressionStartHint } from './prompt.js'
 import type { ResolvedConfig } from './config.js'
@@ -424,6 +424,7 @@ function applyCompression(
   const first = span.shadowed[0]
   const last = span.shadowed[span.shadowed.length - 1]
   if (first === undefined || last === undefined) throw new DecayError('compress：解析出的 span 为空')
+  const storedSummary = `${SUMMARY_ANCHOR_MARKER}\n${request.summary}`
   const shadowedSeqs = span.shadowed.map(node => node.seq)
   const tier = blockTierOf(span.shadowed)
   const context = session.requestContext?.()
@@ -447,7 +448,7 @@ function applyCompression(
   session.append('compaction/start', { compactionId, turn })
   const summaryEvent = session.append('compaction/summary', {
     compactionId,
-    summary: [{ type: 'text', text: request.summary }],
+    summary: [{ type: 'text', text: storedSummary }],
     shadowedRange: { start: first.seq, end: last.seq },
     shadowedSeqs,
     shadowedTokenCount: span.shadowedTokens,
@@ -458,7 +459,7 @@ function applyCompression(
   const message = {
     id: randomUUID(),
     role: 'user',
-    content: [{ type: 'text', text: request.summary }],
+    content: [{ type: 'text', text: storedSummary }],
     source: {
       kind: 'context-decay',
       form: 'summary',

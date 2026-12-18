@@ -32,14 +32,9 @@
 import type { ContentBlock, MessageLike } from './types.js'
 import { anchorKindOf, estimateTextTokens } from './state.js'
 import type { DecayState } from './state.js'
-import { formatAnchor, stripLeadingAnchors } from './anchor.js'
+import { formatAnchor, stripLeadingAnchors, SUMMARY_ANCHOR_MARKER } from './anchor.js'
 
-/**
- * Visible label inserted after a summary block's anchor. It lets the model
- * distinguish summary anchors from ordinary O anchors in history.
- * 中文：摘要块锚点后插入的可见标记，让模型能在历史中区分摘要锚点与普通 O 锚点。
- */
-export const SUMMARY_ANCHOR_MARKER = '【摘要锚点】'
+export { SUMMARY_ANCHOR_MARKER } from './anchor.js'
 
 /**
  * Prefix/suffix text added around one message.
@@ -83,7 +78,7 @@ export function decorationOverheadTokens(state: DecayState): number {
   let tokens = 0
   for (const node of state.nodes) {
     if (node.left === null) continue
-    const prefix = node.block
+    const prefix = node.block && node.summaryMarker !== true
       ? `${formatAnchor(node.left, 'O')} ${SUMMARY_ANCHOR_MARKER}\n`
       : `${formatAnchor(node.left, anchorKindOf(node))} `
     tokens += estimateTextTokens(prefix)
@@ -118,7 +113,8 @@ export function anchorDecorations(state: DecayState, messages: readonly MessageL
     }
     const node = entry.node
     if (node.left === null) return undefined
-    const prefix = node.block
+    const marked = node.block && messageStartsWithSummaryMarker(message)
+    const prefix = node.block && !marked
       ? `${formatAnchor(node.left, 'O')} ${SUMMARY_ANCHOR_MARKER}\n`
       : `${formatAnchor(node.left, anchorKindOf(node))} `
     if (!node.block) return { prefix }
@@ -135,7 +131,22 @@ export function anchorDecorations(state: DecayState, messages: readonly MessageL
  * 中文：去掉模型复制到新摘要开头的摘要锚点标记；标记只属于展示层，不能进入持久内容。
  */
 export function stripLeadingSummaryMarker(text: string): string {
-  return text.replace(/^(?:\s*【摘要锚点】\s*)+/u, '')
+  let remaining = text
+  for (;;) {
+    const leading = /^\s*/u.exec(remaining)?.[0] ?? ''
+    const rest = remaining.slice(leading.length)
+    if (!rest.startsWith(SUMMARY_ANCHOR_MARKER)) return remaining
+    remaining = rest.slice(SUMMARY_ANCHOR_MARKER.length).trimStart()
+  }
+}
+
+/**
+ * Whether a message's durable text already carries the summary marker.
+ * 中文：一条消息的持久正文是否已经带有摘要标记。
+ */
+function messageStartsWithSummaryMarker(message: MessageLike): boolean {
+  const text = message.content.find(block => block.type === 'text')?.text
+  return typeof text === 'string' && text.trimStart().startsWith(SUMMARY_ANCHOR_MARKER)
 }
 
 /**

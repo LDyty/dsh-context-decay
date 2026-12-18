@@ -30,12 +30,7 @@
  */
 import type { MessageLike } from './types.js';
 import type { DecayState } from './state.js';
-/**
- * Visible label inserted after a summary block's anchor. It lets the model
- * distinguish summary anchors from ordinary O anchors in history.
- * 中文：摘要块锚点后插入的可见标记，让模型能在历史中区分摘要锚点与普通 O 锚点。
- */
-export declare const SUMMARY_ANCHOR_MARKER = "\u3010\u6458\u8981\u951A\u70B9\u3011";
+export { SUMMARY_ANCHOR_MARKER } from './anchor.js';
 /**
  * Prefix/suffix text added around one message.
  * 中文：加到一条消息前后的前缀/后缀文本。

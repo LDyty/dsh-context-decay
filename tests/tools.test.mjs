@@ -140,6 +140,13 @@ test('summaries lose anchor text and keep the requested topic', async () => {
   assert.equal(texts[0].match(/【摘要锚点】/g)?.length, 1)
   assert.doesNotMatch(texts[0], new RegExp(formatAnchor(anchors.at(-1))))
   assert.match(texts[0], /\[#3\]/)
+  const replacement = session.snapshotEvents()
+    .find(event => event.type === 'user/message' && event.surfaceOp?.op === 'replace')
+  assert.ok(replacement !== undefined)
+  assert.match(
+    replacement.data.content.map(block => block.text ?? '').join(''),
+    /^【摘要锚点】\nSee /,
+  )
   const state = foldSession(session)
   assert.equal(state.nodes.find(node => node.block).topic, 'history')
 })

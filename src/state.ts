@@ -21,6 +21,7 @@ import {
   ANCHOR_POOL_REFILL,
   anchorSeedOf,
   nextUnusedAnchor,
+  SUMMARY_ANCHOR_MARKER,
 } from './anchor.js'
 import type { ContentBlock, MessageLike, SessionEventLike, SessionLike } from './types.js'
 
@@ -96,6 +97,12 @@ export interface NodeRecord {
   readonly createdAtTurn: number | null
   readonly tokens: number
   readonly summaryChars: number
+  /**
+   * Whether a summary block's durable text already starts with the summary
+   * marker. Old summaries without it receive the marker from the decoration.
+   * 中文：摘要块的持久正文是否已经以摘要标记开头；没有标记的旧摘要由装饰层补齐。
+   */
+  readonly summaryMarker?: boolean
   readonly topic: string | null
   readonly toolCalls: number
   readonly toolResult: boolean
@@ -529,6 +536,9 @@ function nodeOf(
   appended: boolean,
 ): NodeRecord {
   const source = isRecord(message.source) ? message.source : {}
+  const firstText = message.content.find(block => block.type === 'text')?.text
+  const summaryMarker = block && typeof firstText === 'string'
+    && firstText.trimStart().startsWith(SUMMARY_ANCHOR_MARKER)
   return {
     seq: event.seq,
     left,
@@ -540,6 +550,7 @@ function nodeOf(
     createdAtTurn: state.openTurn,
     tokens: estimateMessageTokens(message),
     summaryChars: block ? textLength(message.content) : 0,
+    summaryMarker,
     topic: typeof source['topic'] === 'string' ? source['topic'] : null,
     toolCalls: message.content.reduce((count, item) => item.type === 'tool-call' ? count + 1 : count, 0),
     toolResult: message.role === 'tool',

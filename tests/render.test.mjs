@@ -123,6 +123,26 @@ test('a tail summary has no suffix until new content is appended', () => {
   assert.doesNotMatch(folded.texts[0], /⟦[OR]#[a-z0-9]{4}⟧$/)
 })
 
+test('a stored summary marker is not duplicated by decoration', () => {
+  const session = longConversation(2)
+  const state = foldSession(session)
+  const nodes = state.nodes.filter(node => node.left !== null)
+  compressRange(
+    session,
+    nodes[0].seq,
+    nodes[1].seq,
+    '【摘要锚点】\nFirst summary whose marker is stored in the session content.',
+  )
+  const stored = foldSession(session).nodes.find(node => node.block)
+  assert.equal(stored?.summaryMarker, true)
+  const rendered = decorate(session)
+  assert.match(
+    rendered.texts[0],
+    /^⟦O#[a-z0-9]{4}⟧ 【摘要锚点】\nFirst summary whose marker is stored/,
+  )
+  assert.equal(rendered.texts[0].match(/【摘要锚点】/g)?.length, 1)
+})
+
 test('anchor overhead prices every prefix', () => {
   const session = longConversation(1)
   const state = foldSession(session)
@@ -139,6 +159,19 @@ test('anchor overhead prices every prefix', () => {
   // owned by the next visible message, so no suffix tokens are charged
   // 中文：块前缀 + 三条存活消息；块的右边界由下一个可见消息负责，所以不计后缀 token
   assert.equal(decorationOverheadTokens(after), 22)
+
+  const stored = longConversation(2)
+  const storedBefore = foldSession(stored)
+  const storedNodes = storedBefore.nodes.filter(node => node.left !== null)
+  compressRange(
+    stored,
+    storedNodes[0].seq,
+    storedNodes[1].seq,
+    '【摘要锚点】\nSummary with its marker stored in durable content.',
+  )
+  const storedAfter = foldSession(stored)
+  assert.equal(storedAfter.nodes.find(node => node.block)?.summaryMarker, true)
+  assert.equal(decorationOverheadTokens(storedAfter), 16)
 })
 
 test('leading copied anchors are stripped from assistant replies at the request boundary', () => {

@@ -60,6 +60,12 @@ export interface NodeRecord {
     readonly createdAtTurn: number | null;
     readonly tokens: number;
     readonly summaryChars: number;
+    /**
+     * Whether a summary block's durable text already starts with the summary
+     * marker. Old summaries without it receive the marker from the decoration.
+     * 中文：摘要块的持久正文是否已经以摘要标记开头；没有标记的旧摘要由装饰层补齐。
+     */
+    readonly summaryMarker?: boolean;
     readonly topic: string | null;
     readonly toolCalls: number;
     readonly toolResult: boolean;
