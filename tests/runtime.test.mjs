@@ -81,14 +81,14 @@ test('new turns remind only at or above 20% effective pressure', async () => {
   assert.equal(nextTurn.messages[0].source.reason, 'turn-start')
 })
 
-test('above 90% effective context the reminder requires one compression', async () => {
+test('above 85% effective context the reminder requires one compression', async () => {
   const session = new FakeSession({ contextWindow: 792_576 })
   session.turnStart()
   session.user('first question')
   session.endTurn()
   session.turnStart()
   session.user('second question')
-  const measurements = { [session.id]: 720_000 }
+  const measurements = { [session.id]: 700_000 }
   const { ctx, listeners } = fakeContext([session], measurements)
   apply(ctx, {})
 
@@ -97,7 +97,7 @@ test('above 90% effective context the reminder requires one compression', async 
   const text = result.messages[0].content[0].text
   assert.equal(
     text,
-    '有效窗口已大于90%，必须先压缩一次再继续做事。',
+    '有效窗口已大于85%，必须先压缩一次再继续做事。',
   )
   assert.doesNotMatch(text, /锚点|from/)
 })

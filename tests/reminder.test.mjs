@@ -1,9 +1,9 @@
 /**
  * Minimal reminders: one per new turn, only at or above 20% effective pressure,
- * a short turn-start nudge, plus a required compression above 90%.
+ * a short turn-start nudge, plus a required compression above 85%.
  *
  * 中文：自觉压缩提醒：每个新回合一条，仅有效窗口压力达到 20% 时注入；
- * 正文是一句简短的回合开始提示，超过 90% 时再要求先压缩一次再继续做事。
+ * 正文是一句简短的回合开始提示，超过 85% 时再要求先压缩一次再继续做事。
  */
 
 import assert from 'node:assert/strict'
@@ -61,23 +61,23 @@ test('the reminder is a short new-turn prompt with no token or tier detail', () 
   )
 })
 
-test('above 90% effective context the reminder requires one compression', () => {
+test('above 85% effective context the reminder requires one compression', () => {
   const base = '必须先考虑一次是否压缩历史再继续做事。'
   const below = reminderText({ tokens: 300_000, window: WINDOW, ratio: 300_000 / WINDOW })
   assert.equal(below, base)
-  assert.doesNotMatch(below, /有效窗口已大于90%/)
+  assert.doesNotMatch(below, /有效窗口已大于85%/)
   assert.equal(
     reminderText({
-      tokens: 713_318,
+      tokens: 673_690,
       window: WINDOW,
       ratio: HIGH_PRESSURE_RATIO,
     }),
     base,
   )
-  const above = reminderText({ tokens: 720_000, window: WINDOW, ratio: 720_000 / WINDOW })
+  const above = reminderText({ tokens: 700_000, window: WINDOW, ratio: 700_000 / WINDOW })
   assert.equal(
     above,
-    '有效窗口已大于90%，必须先压缩一次再继续做事。',
+    '有效窗口已大于85%，必须先压缩一次再继续做事。',
   )
   assert.doesNotMatch(above, /锚点|from/)
 })

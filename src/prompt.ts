@@ -49,12 +49,12 @@ export const TIER_LOW_EFFICIENCY_TOKENS = 500_000
  * Effective-window pressure above which the turn-start reminder requires one
  * compression before continuing. It stays independent of the performance tiers:
  * the long-context hint starts at 256K, while this stronger reminder only starts
- * once effective context exceeds 90%.
+ * once effective context exceeds 85%.
  * 中文：回合开始提醒要求先压缩一次再继续做事的有效窗口压力阈值。
- * 该阈值与性能档位独立：长上下文提示从 256K 开始，更强的提醒只在有效上下文超过 90%
+ * 该阈值与性能档位独立：长上下文提示从 256K 开始，更强的提醒只在有效上下文超过 85%
  * 时触发。
  */
-export const HIGH_PRESSURE_RATIO = 0.90
+export const HIGH_PRESSURE_RATIO = 0.85
 
 /**
  * Minimum effective-window pressure for a new-turn reminder.
@@ -132,12 +132,12 @@ export interface ReminderInput {
 }
 
 /**
- * One minimal turn-start reminder. Above 90% effective pressure it also
+ * One minimal turn-start reminder. Above 85% effective pressure it also
  * requires one compression before continuing.
- * 中文：一条极简的回合开始提醒；有效窗口压力超过 90% 时再要求先压缩一次再继续做事。
+ * 中文：一条极简的回合开始提醒；有效窗口压力超过 85% 时再要求先压缩一次再继续做事。
  */
 export function reminderText(input: ReminderInput): string {
   const base = '必须先考虑一次是否压缩历史再继续做事。'
   if (input.ratio <= HIGH_PRESSURE_RATIO) return base
-  return '有效窗口已大于90%，必须先压缩一次再继续做事。'
+  return '有效窗口已大于85%，必须先压缩一次再继续做事。'
 }
