@@ -56,10 +56,10 @@ async function preStep(listeners, session) {
   return listener({ agent: { session } }, async () => ({ kind: 'enter' }))
 }
 
-test('new turns remind only at or above 20% effective pressure', async () => {
+test('new turns remind only at or above 10% effective pressure', async () => {
   const session = new FakeSession({ contextWindow: 60_000 })
   session.turnStart()
-  const measurements = { [session.id]: 6_000 }
+  const measurements = { [session.id]: 5_000 }
   const { ctx, listeners } = fakeContext([session], measurements)
   apply(ctx, {})
 
@@ -67,7 +67,7 @@ test('new turns remind only at or above 20% effective pressure', async () => {
   assert.equal(below.messages, undefined)
 
   session.turnStart()
-  measurements[session.id] = 12_000
+  measurements[session.id] = 6_000
   const first = await preStep(listeners, session)
   assert.equal(first.messages.length, 1)
   assert.equal(first.messages[0].source.reason, 'turn-start')

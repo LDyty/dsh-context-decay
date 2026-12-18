@@ -326,9 +326,9 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
         state.lastReminderTurn = turn
         state.lastReminderRatio = reading.ratio
         runtime.reminder = reminderSnapshot(state)
-        // The reminder fires on every turn above 20%; only crossing a
+        // The reminder fires on every turn at or above 10%; only crossing a
         // performance tier is worth a line in the host log.
-        // 中文：提醒在 20% 以上每轮都会注入，逐轮记录只是噪音；只有档位变化写一行。
+        // 中文：提醒在 10% 以上每轮都会注入，逐轮记录只是噪音；只有档位变化写一行。
         const tier = reminderTier(reading.tokens)
         if (reminderTiers.get(session.id) !== tier) {
           reminderTiers.set(session.id, tier)

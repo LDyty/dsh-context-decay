@@ -1,8 +1,8 @@
 /**
- * Minimal reminders: one per new turn, only at or above 20% effective pressure,
+ * Minimal reminders: one per new turn, only at or above 10% effective pressure,
  * a short turn-start nudge, plus a required compression above 85%.
  *
- * 中文：自觉压缩提醒：每个新回合一条，仅有效窗口压力达到 20% 时注入；
+ * 中文：自觉压缩提醒：每个新回合一条，仅有效窗口压力达到 10% 时注入；
  * 正文是一句简短的回合开始提示，超过 85% 时再要求先压缩一次再继续做事。
  */
 
@@ -25,10 +25,10 @@ import { FakeSession, foldSession } from './helpers.mjs'
 
 const WINDOW = 792_576
 
-test('20% of the effective window is the reminder floor', () => {
-  assert.equal(REMINDER_MIN_RATIO, 0.20)
-  assert.equal(turnStartReminderDue(true, false, 0.199), false)
-  assert.equal(turnStartReminderDue(true, false, 0.20), true)
+test('10% of the effective window is the reminder floor', () => {
+  assert.equal(REMINDER_MIN_RATIO, 0.10)
+  assert.equal(turnStartReminderDue(true, false, 0.099), false)
+  assert.equal(turnStartReminderDue(true, false, 0.10), true)
   assert.equal(turnStartReminderDue(true, false, 0.5), true)
   assert.equal(turnStartReminderDue(false, false, 0.5), false)
   assert.equal(turnStartReminderDue(true, true, 0.5), false)

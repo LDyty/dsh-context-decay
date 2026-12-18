@@ -62,7 +62,7 @@ export const HIGH_PRESSURE_RATIO = 0.85
  * Minimum effective-window pressure for a new-turn reminder.
  * 中文：新回合提醒所需的最低有效窗口压力。
  */
-export const REMINDER_MIN_RATIO = 0.20
+export const REMINDER_MIN_RATIO = 0.10
 
 /**
  * Format a token count compactly (e.g. 653K).
@@ -113,11 +113,11 @@ export function reminderTierHint(tier: ReminderTier): string {
 /**
  * Whether a new turn should inject the turn-start reminder.
  *
- * A new turn gets one reminder when effective pressure reaches 20%; below that
+ * A new turn gets one reminder when effective pressure reaches 10%; below that
  * the reminder stays silent. The per-turn guard prevents duplicates.
  *
  * 中文：新一轮是否应注入回合开始提醒。
- * 有效窗口压力达到 20% 时，每个新回合得到一条提醒；低于 20% 不提醒；每回合保护避免重复。
+ * 有效窗口压力达到 10% 时，每个新回合得到一条提醒；低于 10% 不提醒；每回合保护避免重复。
  */
 export function turnStartReminderDue(isNewTurn: boolean, alreadyReminded: boolean, ratio: number): boolean {
   return isNewTurn && !alreadyReminded && ratio >= REMINDER_MIN_RATIO

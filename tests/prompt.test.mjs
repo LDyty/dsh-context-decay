@@ -42,7 +42,7 @@ test('guidance is concise and explains anchors, the single from boundary, and th
   assert.match(GUIDANCE, /每开始新的一轮，此轮最开始就是自觉压缩工具调用窗口，你必须考虑是否压缩、压缩多少/)
   assert.match(GUIDANCE, /失败后可连续修正重试/)
   assert.doesNotMatch(GUIDANCE, /其他工具执行后/)
-  assert.doesNotMatch(GUIDANCE, /20%/)
+  assert.doesNotMatch(GUIDANCE, /10%|20%/)
   assert.doesNotMatch(GUIDANCE, /32\.30|256K\/793K|384K|85%/)
   assert.doesNotMatch(GUIDANCE, /未超过时可选任意锚点/)
   assert.doesNotMatch(GUIDANCE, /上下文中的锚点|上下文中的消息锚点|可见消息锚点|可见锚点|最老/)
