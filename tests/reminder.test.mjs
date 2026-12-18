@@ -48,7 +48,7 @@ test('tiers are based on used tokens, not the effective-window ratio', () => {
 })
 
 test('the reminder is a short new-turn prompt with no token or tier detail', () => {
-  const base = '必须先考虑一次是否压缩历史再继续做事。'
+  const base = '必须先考虑一次现在是否立即调用工具压缩历史再继续做事。'
   const text = reminderText({ tokens: 108_000, window: WINDOW, ratio: 108_000 / WINDOW })
   assert.equal(text, base)
   assert.doesNotMatch(text, /自觉压缩提醒|来自自觉压缩工具|compress|spans|摘要|锚点|请|token|百分比|普通|长上下文|低效区/)
@@ -63,7 +63,7 @@ test('the reminder is a short new-turn prompt with no token or tier detail', () 
 })
 
 test('above 85% effective context the reminder requires one compression', () => {
-  const base = '必须先考虑一次是否压缩历史再继续做事。'
+  const base = '必须先考虑一次现在是否立即调用工具压缩历史再继续做事。'
   const below = reminderText({ tokens: 300_000, window: WINDOW, ratio: 300_000 / WINDOW })
   assert.equal(below, base)
   assert.doesNotMatch(below, /有效窗口已大于85%/)
@@ -84,7 +84,7 @@ test('above 85% effective context the reminder requires one compression', () => 
 })
 
 test('the reminder appends the summary-stack start constraint', () => {
-  const base = '必须先考虑一次是否压缩历史再继续做事。'
+  const base = '必须先考虑一次现在是否立即调用工具压缩历史再继续做事。'
   const next = formatAnchor('c9d1', 'O')
   assert.equal(
     reminderText({
@@ -142,7 +142,7 @@ test('a folded notice restores the last reminder from the session log', () => {
   session.append('user/message', {
     id: 'notice-1',
     role: 'user',
-    content: [{ type: 'text', text: '必须先考虑一次是否压缩历史再继续做事。' }],
+    content: [{ type: 'text', text: '必须先考虑一次现在是否立即调用工具压缩历史再继续做事。' }],
     source: { kind: 'context-decay', form: 'notice', atTokens: 1234, ratio: 0.0017 },
   }, { surfaceOp: 'append' })
   const state = foldSession(session)
