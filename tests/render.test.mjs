@@ -99,7 +99,7 @@ test('a summary block renders its left anchor and adjacent blocks stay clean', (
   const nodes = state.nodes.filter(node => node.left !== null)
   compressRange(session, nodes[0].seq, nodes[1].seq, 'First summary of the oldest exchange with enough detail.')
   const first = decorate(session)
-  assert.match(first.texts[0], /^⟦O#[a-z0-9]{4}⟧ First summary/)
+  assert.match(first.texts[0], /^⟦O#[a-z0-9]{4}⟧ 【摘要锚点】\nFirst summary/)
   assert.doesNotMatch(first.texts[0], /⟦[OR]#[a-z0-9]{4}⟧$/)
   assert.match(first.texts[1], /^⟦O#[a-z0-9]{4}⟧ /)
 
@@ -109,8 +109,8 @@ test('a summary block renders its left anchor and adjacent blocks stay clean', (
   const secondEnd = afterFirst.filter(node => !node.block)[1]
   compressRange(session, secondStart.seq, secondEnd.seq, 'Second summary of the next exchange with enough detail.')
   const adjacent = decorate(session)
-  assert.match(adjacent.texts[0], /^⟦O#[a-z0-9]{4}⟧ First summary/)
-  assert.match(adjacent.texts[1], /^⟦O#[a-z0-9]{4}⟧ Second summary/)
+  assert.match(adjacent.texts[0], /^⟦O#[a-z0-9]{4}⟧ 【摘要锚点】\nFirst summary/)
+  assert.match(adjacent.texts[1], /^⟦O#[a-z0-9]{4}⟧ 【摘要锚点】\nSecond summary/)
 })
 
 test('a tail summary has no suffix until new content is appended', () => {
@@ -119,7 +119,7 @@ test('a tail summary has no suffix until new content is appended', () => {
   const visible = state.nodes.filter(node => node.left !== null)
   compressRange(session, visible[0].seq, visible.at(-1).seq, 'Tail summary covering the whole visible history.')
   const folded = decorate(session)
-  assert.match(folded.texts[0], /^⟦O#[a-z0-9]{4}⟧ Tail summary/)
+  assert.match(folded.texts[0], /^⟦O#[a-z0-9]{4}⟧ 【摘要锚点】\nTail summary/)
   assert.doesNotMatch(folded.texts[0], /⟦[OR]#[a-z0-9]{4}⟧$/)
 })
 
@@ -138,7 +138,7 @@ test('anchor overhead prices every prefix', () => {
   // block prefix + three surviving messages; the block's right boundary is
   // owned by the next visible message, so no suffix tokens are charged
   // 中文：块前缀 + 三条存活消息；块的右边界由下一个可见消息负责，所以不计后缀 token
-  assert.equal(decorationOverheadTokens(after), 16)
+  assert.equal(decorationOverheadTokens(after), 22)
 })
 
 test('leading copied anchors are stripped from assistant replies at the request boundary', () => {

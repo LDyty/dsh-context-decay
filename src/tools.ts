@@ -33,6 +33,7 @@ import type { CompressionStarts, ResolvedSpan } from './blocks.js'
 import { estimateMiss } from './pricing.js'
 import type { MissEstimate } from './pricing.js'
 import { parseAnchorArgument, stripAnchors } from './anchor.js'
+import { stripLeadingSummaryMarker } from './render.js'
 import { compressionStartHint } from './prompt.js'
 import type { ResolvedConfig } from './config.js'
 import type { ReservationSource, WindowSource } from './window.js'
@@ -390,7 +391,7 @@ function parseRequest(record: Record<string, unknown>, config: ResolvedConfig): 
   }
   // Anchors are presentation, never summary content.
   // 中文：锚点只是展示，永远不能进入摘要内容。
-  const stripped = stripAnchors(summary)
+  const stripped = stripLeadingSummaryMarker(stripAnchors(summary))
   if (stripped.length < config.minSummaryChars) {
     throw new DecayError(
       `compress：summary 至少要有 ${config.minSummaryChars} 个字符`

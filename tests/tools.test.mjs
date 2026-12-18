@@ -131,11 +131,13 @@ test('summaries lose anchor text and keep the requested topic', async () => {
   const anchors = anchorsOf(session)
   const result = await harnessed.call('compress', {
     from: anchors[0],
-    summary: `See ${formatAnchor(anchors.at(-1))} and [#3] for details; the first exchange is summarized here anyway.`,
+    summary: `【摘要锚点】\nSee ${formatAnchor(anchors.at(-1))} and [#3] for details; the first exchange is summarized here anyway.`,
     topic: 'history',
   })
   assert.equal(result.成功, true)
   const texts = render(session)
+  assert.match(texts[0], /^⟦O#[a-z0-9]{4}⟧ 【摘要锚点】\nSee /)
+  assert.equal(texts[0].match(/【摘要锚点】/g)?.length, 1)
   assert.doesNotMatch(texts[0], new RegExp(formatAnchor(anchors.at(-1))))
   assert.match(texts[0], /\[#3\]/)
   const state = foldSession(session)
