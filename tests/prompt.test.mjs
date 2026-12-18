@@ -41,7 +41,6 @@ test('guidance is concise and explains anchors, the single from boundary, and th
   assert.match(GUIDANCE, /开放问题、风险、TODO/)
   assert.match(GUIDANCE, /每开始新的一轮，此轮最开始就是自觉压缩工具调用窗口，你必须考虑是否压缩、压缩多少/)
   assert.match(GUIDANCE, /失败后可连续修正重试/)
-  assert.match(GUIDANCE, /压缩时 from 只能选择摘要锚点（摘要块左侧的 O 锚点），或最后一个摘要后第一个可压缩锚点；没有摘要时选择第一个可压缩锚点/)
   assert.doesNotMatch(GUIDANCE, /其他工具执行后/)
   assert.doesNotMatch(GUIDANCE, /20%/)
   assert.doesNotMatch(GUIDANCE, /32\.30|256K\/793K|384K|85%/)
@@ -67,7 +66,7 @@ test('compress is the only registered tool and its schema has one from boundary'
   )
   assert.equal(
     tools.compress.parameters.properties.from.description,
-    '必须选一个 “O#” 前缀的锚点，且只能是摘要锚点或最后一个摘要后第一个可压缩锚点（没有摘要时第一个可压缩锚点）；例如 “⟦O#a8c5⟧”，也接受 “O#a8c5” 或 “a8c5”。不接受 “R#” 前缀的锚点。',
+    '必须选一个 “O#” 前缀的锚点，例如 “⟦O#a8c5⟧”；也接受 “O#a8c5” 或 “a8c5”。不接受 “R#” 前缀的锚点。',
   )
   assert.equal(
     tools.compress.parameters.properties.summary.description,
