@@ -23,10 +23,10 @@
 
 ## 环境要求
 
-- DeepSeek Harness **0.3.0-rc.2**（tag `dsh-v0.3.0-rc.2`），并应用
+- DeepSeek Harness **0.3.0-rc.4**（tag `dsh-v0.3.0-rc.4`，`22a53e17f6`），并应用
   [`patches/dsh-model-message-decoration.patch`](patches/dsh-model-message-decoration.patch)。
   原生 DSH 没有这个装饰接缝；没有运行时回退。只安装插件不够，必须重建宿主。
-- Node.js **^24.22.3 或 >=26.13.1**（DSH 0.3.0-rc.2 的宿主引擎要求）。
+- Node.js **^24.22.3 或 >=26.13.1**（DSH 0.3.0-rc.4 的宿主引擎要求）。
 - Web profile；客户端依赖 `package.json` 中列出的 sidebar/session/locale UI 包。
 - bundle patch 关闭官方**自动**压缩（`compaction-basic.auto: false`），保留手动
   `/compact`，并关闭原位 surface 改写器（`tool-result-pruner`、`image-offload`）。
