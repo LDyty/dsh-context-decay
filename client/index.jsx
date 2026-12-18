@@ -73,6 +73,7 @@ const copy = {
   'panel.foldable': '可压缩至 {anchor}',
   'panel.freeIds': '回收锚点',
   'panel.summary': '摘要块',
+  'panel.summaryAnchor': '【摘要锚点】',
   'panel.fold': '压缩 {pair} → 层级 {tier}',
   'panel.append': '分配 {anchor}',
   'panel.mechanism': '机制图解',
@@ -330,7 +331,7 @@ function NodeRow({ node, maxTokens, currentTurn, foldableEnd, pulsing, entering 
       <div className={`dcd-node dcd-node--block${motion}`} style={motionStyle}>
         <div className="dcd-node-top">
           <span className="dcd-anchor dcd-anchor--block" title={t('tip.anchor')}>
-            {anchorText(node.left, 'O')}–{node.right === null ? 'end' : anchorText(node.right, rightKind)}
+            {anchorText(node.left, 'O')}{t('panel.summaryAnchor')}–{node.right === null ? 'end' : anchorText(node.right, rightKind)}
           </span>
           <button type="button" className="dcd-view" title={t('tip.content')} onClick={() => onSelect(node)}>{t('panel.content.open')}</button>
           <span className="dcd-tier" title={t('tip.tier')}>T{node.tier}</span>
@@ -373,7 +374,7 @@ function Mechanism({ t }) {
           <span className="dcd-mech-msg">{anchorText('e2f3')}</span>
         </div>
         <span className="dcd-mech-arrow">→</span>
-        <span className="dcd-mech-sum">{anchorText('a8c5')}…{anchorText('e2f3')} T1</span>
+        <span className="dcd-mech-sum">{anchorText('a8c5')}{t('panel.summaryAnchor')}…{anchorText('e2f3')} T1</span>
         <span className="dcd-mech-arrow">→</span>
           <span className="dcd-mech-free">{'#c9d1'} 回收</span>
       </div>
@@ -418,7 +419,7 @@ export function ContextDecayPanel({ useProjection, sessionId, t }) {
     if (detailAbort.current !== null) detailAbort.current.abort()
     const controller = new AbortController()
     detailAbort.current = controller
-    setDetail({ anchor: node.left, kind: anchorKind(node), seq: node.seq, role: node.role, status: 'loading', text: '', truncated: false, error: null })
+    setDetail({ anchor: node.left, kind: anchorKind(node), block: node.block, seq: node.seq, role: node.role, status: 'loading', text: '', truncated: false, error: null })
     void loadNodeContent(sessionId, node.seq, controller.signal).then((payload) => {
       if (controller.signal.aborted) return
       setDetail(current => current === null || current.seq !== node.seq ? current : {
@@ -733,7 +734,7 @@ export function ContextDecayPanel({ useProjection, sessionId, t }) {
             onClick={event => event.stopPropagation()}
           >
             <div className="dcd-modal-head">
-              <span className="dcd-modal-anchor">{anchorText(detail.anchor, detail.kind ?? (detail.role === 'tool' ? 'R' : 'O'))}</span>
+              <span className="dcd-modal-anchor">{anchorText(detail.anchor, detail.kind ?? (detail.role === 'tool' ? 'R' : 'O'))}{detail.block === true ? t('panel.summaryAnchor') : ''}</span>
               <span className={`dcd-role dcd-role--${roleKey(detail.role)}`}>{t(`role.${roleKey(detail.role)}`)}</span>
               <span className="dcd-hint">{t('panel.content.title')}</span>
               <button type="button" className="dcd-modal-close" title={t('panel.content.close')} aria-label={t('panel.content.close')} onClick={closeDetail}>×</button>

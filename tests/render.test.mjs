@@ -99,7 +99,7 @@ test('a summary block renders its left anchor and adjacent blocks stay clean', (
   const nodes = state.nodes.filter(node => node.left !== null)
   compressRange(session, nodes[0].seq, nodes[1].seq, 'First summary of the oldest exchange with enough detail.')
   const first = decorate(session)
-  assert.match(first.texts[0], /^⟦O#[a-z0-9]{4}⟧ 【摘要锚点】\nFirst summary/)
+  assert.match(first.texts[0], /^⟦O#[a-z0-9]{4}⟧【摘要锚点】\nFirst summary/)
   assert.doesNotMatch(first.texts[0], /⟦[OR]#[a-z0-9]{4}⟧$/)
   assert.match(first.texts[1], /^⟦O#[a-z0-9]{4}⟧ /)
 
@@ -109,8 +109,8 @@ test('a summary block renders its left anchor and adjacent blocks stay clean', (
   const secondEnd = afterFirst.filter(node => !node.block)[1]
   compressRange(session, secondStart.seq, secondEnd.seq, 'Second summary of the next exchange with enough detail.')
   const adjacent = decorate(session)
-  assert.match(adjacent.texts[0], /^⟦O#[a-z0-9]{4}⟧ 【摘要锚点】\nFirst summary/)
-  assert.match(adjacent.texts[1], /^⟦O#[a-z0-9]{4}⟧ 【摘要锚点】\nSecond summary/)
+  assert.match(adjacent.texts[0], /^⟦O#[a-z0-9]{4}⟧【摘要锚点】\nFirst summary/)
+  assert.match(adjacent.texts[1], /^⟦O#[a-z0-9]{4}⟧【摘要锚点】\nSecond summary/)
 })
 
 test('a tail summary has no suffix until new content is appended', () => {
@@ -119,11 +119,11 @@ test('a tail summary has no suffix until new content is appended', () => {
   const visible = state.nodes.filter(node => node.left !== null)
   compressRange(session, visible[0].seq, visible.at(-1).seq, 'Tail summary covering the whole visible history.')
   const folded = decorate(session)
-  assert.match(folded.texts[0], /^⟦O#[a-z0-9]{4}⟧ 【摘要锚点】\nTail summary/)
+  assert.match(folded.texts[0], /^⟦O#[a-z0-9]{4}⟧【摘要锚点】\nTail summary/)
   assert.doesNotMatch(folded.texts[0], /⟦[OR]#[a-z0-9]{4}⟧$/)
 })
 
-test('a stored summary marker is not duplicated by decoration', () => {
+test('a legacy stored summary marker is not duplicated by decoration', () => {
   const session = longConversation(2)
   const state = foldSession(session)
   const nodes = state.nodes.filter(node => node.left !== null)
@@ -138,7 +138,7 @@ test('a stored summary marker is not duplicated by decoration', () => {
   const rendered = decorate(session)
   assert.match(
     rendered.texts[0],
-    /^⟦O#[a-z0-9]{4}⟧ 【摘要锚点】\nFirst summary whose marker is stored/,
+    /^⟦O#[a-z0-9]{4}⟧【摘要锚点】\nFirst summary whose marker is stored/,
   )
   assert.equal(rendered.texts[0].match(/【摘要锚点】/g)?.length, 1)
 })

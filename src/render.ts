@@ -78,8 +78,10 @@ export function decorationOverheadTokens(state: DecayState): number {
   let tokens = 0
   for (const node of state.nodes) {
     if (node.left === null) continue
-    const prefix = node.block && node.summaryMarker !== true
-      ? `${formatAnchor(node.left, 'O')} ${SUMMARY_ANCHOR_MARKER}\n`
+    const prefix = node.block
+      ? node.summaryMarker === true
+        ? formatAnchor(node.left, 'O')
+        : `${formatAnchor(node.left, 'O')}${SUMMARY_ANCHOR_MARKER}\n`
       : `${formatAnchor(node.left, anchorKindOf(node))} `
     tokens += estimateTextTokens(prefix)
     if (node.block && node.right !== null && rendered.has(node.seq)) {
@@ -114,8 +116,10 @@ export function anchorDecorations(state: DecayState, messages: readonly MessageL
     const node = entry.node
     if (node.left === null) return undefined
     const marked = node.block && messageStartsWithSummaryMarker(message)
-    const prefix = node.block && !marked
-      ? `${formatAnchor(node.left, 'O')} ${SUMMARY_ANCHOR_MARKER}\n`
+    const prefix = node.block
+      ? marked
+        ? formatAnchor(node.left, 'O')
+        : `${formatAnchor(node.left, 'O')}${SUMMARY_ANCHOR_MARKER}\n`
       : `${formatAnchor(node.left, anchorKindOf(node))} `
     if (!node.block) return { prefix }
     return {
