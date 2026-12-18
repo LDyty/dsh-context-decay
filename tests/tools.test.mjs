@@ -236,16 +236,92 @@ test('compress stops before an unanchored current-turn prefix', async () => {
   assert.deepEqual(anchorsOf(session), [block.left, block.right])
 })
 
-test('compress accepts any O anchor as from regardless of pressure', async () => {
+test('compress rejects a later from anchor before any summary exists', async () => {
   const session = longConversation(2)
   const anchors = anchorsOf(session)
   const harnessed = harness(session)
-  const result = await harnessed.call('compress', {
-    from: anchors[2],
-    summary: 'A suffix compression that starts at a later anchor.',
+  await assert.rejects(
+    harnessed.call('compress', {
+      from: anchors[2],
+      summary: 'A suffix compression that starts at a later anchor.',
+    }),
+    (error) => {
+      assert.match(error.message, /from只能选择/)
+      assert.match(error.message, new RegExp(formatAnchor(anchors[0], 'O')))
+      assert.doesNotMatch(error.message, /摘要锚点/)
+      return true
+    },
+  )
+  assert.equal(session.snapshotEvents().filter(event => event.type === 'compaction/summary').length, 0)
+})
+
+test('summary stack accepts summary anchors and the start after the last summary', async () => {
+  const session = longConversation(2)
+  const anchors = anchorsOf(session)
+  const harnessed = harness(session)
+  await harnessed.call('compress', {
+    from: anchors[0],
+    summary: 'First summary at the base of the stack.',
   })
-  assert.equal(result.成功, true)
-  assert.equal(result.压缩.起点锚点, anchors[2])
+  session.toolResult('call-compress', 'compressed')
+  session.assistant({ text: 'after the first compression' })
+  session.endTurn()
+  session.turnStart()
+  session.stepStart()
+  session.user('second question')
+  session.assistant({ toolCalls: [{ id: 'call-compress-2', name: 'compress' }] })
+
+  const beforeSecond = foldSession(session)
+  const firstBlock = beforeSecond.nodes.find(node => node.block)
+  assert.ok(firstBlock !== undefined && firstBlock.left !== null)
+  const blockIndex = beforeSecond.nodes.indexOf(firstBlock)
+  const nextNode = beforeSecond.nodes.slice(blockIndex + 1).find(node => node.left !== null)
+  assert.ok(nextNode !== undefined && nextNode.left !== null)
+  const nextAnchor = nextNode.left
+  const later = beforeSecond.nodes.slice(blockIndex + 1)
+    .find(node => node.left !== null && node.left !== nextAnchor && node.role === 'assistant')
+  assert.ok(later !== undefined && later.left !== null)
+  await assert.rejects(
+    harnessed.call('compress', {
+      from: later.left,
+      summary: 'A later anchor that is not part of the summary stack.',
+    }),
+    (error) => {
+      assert.match(error.message, /摘要锚点/)
+      assert.match(error.message, new RegExp(formatAnchor(nextAnchor, 'O')))
+      return true
+    },
+  )
+  session.toolResult('call-compress-2', 'compress error')
+  session.assistant({ toolCalls: [{ id: 'call-compress-3', name: 'compress' }] })
+
+  const second = await harnessed.call('compress', {
+    from: nextAnchor,
+    summary: 'Second summary pushed after the first one.',
+  })
+  assert.equal(second.成功, true)
+  const afterSecond = foldSession(session)
+  const blocks = afterSecond.nodes.filter(node => node.block)
+  assert.equal(blocks.length, 2)
+  assert.equal(blocks[0].left, firstBlock.left)
+  assert.equal(blocks[1].left, nextAnchor)
+
+  session.toolResult('call-compress-3', 'compressed again')
+  session.assistant({ text: 'after the second compression' })
+  session.endTurn()
+  session.turnStart()
+  session.stepStart()
+  session.user('third question')
+  session.assistant({ toolCalls: [{ id: 'call-compress-4', name: 'compress' }] })
+  const third = await harnessed.call('compress', {
+    from: firstBlock.left,
+    summary: 'Re-merged the stack from the oldest summary anchor.',
+  })
+  assert.equal(third.成功, true)
+  const merged = foldSession(session).nodes.filter(node => node.block)
+  assert.equal(merged.length, 1)
+  assert.equal(merged[0].left, firstBlock.left)
+  assert.equal(merged[0].tier, 2)
 })
 
 test('compression only starts a new turn', async () => {
@@ -341,7 +417,7 @@ test('the payback guard rejects a fold that needs more requests than allowed', a
   const harnessed = harness(session, { maxPaybackRequests: 1 })
   await assert.rejects(
     harnessed.call('compress', {
-      from: anchors[2],
+      from: anchors[0],
       summary: 'x'.repeat(4_000),
     }),
     /payback guard/,

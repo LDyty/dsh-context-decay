@@ -66,8 +66,27 @@ export declare function compressibleEndIndex(state: DecayState): number;
  */
 export declare function balancedCuts(state: DecayState): boolean[];
 /**
+ * Anchors a compression may start from under the summary-stack rule.
+ *
+ * `summaries` lists the left anchors of every live summary block before the
+ * protected turn. `afterLast` is the first selectable, balanced-cut node after
+ * the last summary, or after the start of history when no summary exists.
+ * 中文：摘要堆栈规则下允许的压缩起点。
+ * `summaries` 列出受保护当前回合之前每个存活摘要块的左锚点；`afterLast` 是最后一个
+ * 摘要之后（没有摘要时从历史开头开始）第一个可作起点、且前切点平衡的节点。
+ */
+export interface CompressionStarts {
+    readonly summaries: readonly string[];
+    readonly afterLast: string | null;
+}
+/**
+ * Compute the allowed `from` anchors for one replay state.
+ * 中文：为一个重放状态计算允许的 `from` 锚点。
+ */
+export declare function allowedCompressionStarts(state: DecayState): CompressionStarts;
+/**
  * Resolve one compression start against the current replay state. The end is
  * always the last compressible node before the protected current turn.
  * 中文：针对当前重放状态解析一个压缩起点；终点始终是受保护当前回合之前的最后一个可压缩节点。
  */
-export declare function resolveSpan(state: DecayState, requestedFrom: string): ResolvedSpan;
+export declare function resolveSpan(state: DecayState, requestedFrom: string, allowedStarts?: CompressionStarts): ResolvedSpan;

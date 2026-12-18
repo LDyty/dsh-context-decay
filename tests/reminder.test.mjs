@@ -8,6 +8,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { formatAnchor } from '../lib/anchor.js'
 import {
   HIGH_PRESSURE_RATIO,
   REMINDER_MIN_RATIO,
@@ -80,6 +81,51 @@ test('above 85% effective context the reminder requires one compression', () => 
     '有效窗口已大于85%，必须先压缩一次再继续做事。',
   )
   assert.doesNotMatch(above, /锚点|from/)
+})
+
+test('the reminder appends the summary-stack start constraint', () => {
+  const base = '必须先考虑一次是否压缩历史再继续做事。'
+  const next = formatAnchor('c9d1', 'O')
+  assert.equal(
+    reminderText({
+      tokens: 300_000,
+      window: WINDOW,
+      ratio: 300_000 / WINDOW,
+      summaryAnchors: [],
+      afterLastSummaryAnchor: 'c9d1',
+    }),
+    `${base}from只能选择${next}锚点。`,
+  )
+  assert.equal(
+    reminderText({
+      tokens: 300_000,
+      window: WINDOW,
+      ratio: 300_000 / WINDOW,
+      summaryAnchors: ['a8c5', 'b7d2'],
+      afterLastSummaryAnchor: 'c9d1',
+    }),
+    `${base}from只能选择摘要锚点或${next}锚点。`,
+  )
+  assert.equal(
+    reminderText({
+      tokens: 300_000,
+      window: WINDOW,
+      ratio: 300_000 / WINDOW,
+      summaryAnchors: ['a8c5'],
+      afterLastSummaryAnchor: null,
+    }),
+    `${base}from只能选择摘要锚点。`,
+  )
+  assert.equal(
+    reminderText({
+      tokens: 700_000,
+      window: WINDOW,
+      ratio: 700_000 / WINDOW,
+      summaryAnchors: ['a8c5'],
+      afterLastSummaryAnchor: 'c9d1',
+    }),
+    `有效窗口已大于85%，必须先压缩一次再继续做事。from只能选择摘要锚点或${next}锚点。`,
+  )
 })
 
 test('token formatting stays compact', () => {

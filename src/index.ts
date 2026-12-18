@@ -24,6 +24,8 @@
 import { randomUUID } from 'node:crypto'
 import { AuditWriter, auditPath } from './audit.js'
 import type { AuditRecord } from './audit.js'
+import { allowedCompressionStarts } from './blocks.js'
+import type { CompressionStarts } from './blocks.js'
 import { resolveConfig } from './config.js'
 import type { ResolvedConfig } from './config.js'
 import { GUIDANCE, reminderText, reminderTier, reminderTierLabel, turnStartReminderDue } from './prompt.js'
@@ -138,7 +140,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
    * Build one minimal model-facing notice.
    * 中文：构造一条极简的模型可见提醒。
    */
-  const noticeFor = (reading: PressureReading, reason: 'turn-start'): MessageLike => ({
+  const noticeFor = (reading: PressureReading, reason: 'turn-start', starts: CompressionStarts): MessageLike => ({
     id: randomUUID(),
     role: 'user',
     content: [{
@@ -147,6 +149,8 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
         tokens: reading.tokens,
         window: reading.window,
         ratio: reading.ratio,
+        summaryAnchors: starts.summaries,
+        afterLastSummaryAnchor: starts.afterLast,
       }),
     }],
     source: {
@@ -317,7 +321,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
       const isNewTurn = turn !== null && previousTurn !== turn
       preStepTurns.set(session.id, turn)
       if (turnStartReminderDue(isNewTurn, state.lastReminderTurn === turn, reading.ratio)) {
-        const message = noticeFor(reading, 'turn-start')
+        const message = noticeFor(reading, 'turn-start', allowedCompressionStarts(state))
         state.lastReminderTokens = Math.round(reading.tokens)
         state.lastReminderTurn = turn
         state.lastReminderRatio = reading.ratio

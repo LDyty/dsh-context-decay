@@ -24,14 +24,16 @@ import type {
 } from './types.js'
 import type { DecayState, NodeRecord } from './state.js'
 import {
+  allowedCompressionStarts,
   DecayError,
   carrierStartIndex,
   resolveSpan,
 } from './blocks.js'
-import type { ResolvedSpan } from './blocks.js'
+import type { CompressionStarts, ResolvedSpan } from './blocks.js'
 import { estimateMiss } from './pricing.js'
 import type { MissEstimate } from './pricing.js'
 import { parseAnchorArgument, stripAnchors } from './anchor.js'
+import { compressionStartHint } from './prompt.js'
 import type { ResolvedConfig } from './config.js'
 import type { ReservationSource, WindowSource } from './window.js'
 
@@ -129,7 +131,7 @@ function compressTool(deps: ToolDeps): ToolDefinitionLike {
       properties: {
         from: {
           type: 'string',
-          description: '必须选一个 “O#” 前缀的锚点，例如 “⟦O#a8c5⟧”；也接受 “O#a8c5” 或 “a8c5”。不接受 “R#” 前缀的锚点。',
+          description: '必须选一个 “O#” 前缀的锚点，且只能是摘要锚点或最后一个摘要后第一个可压缩锚点（没有摘要时第一个可压缩锚点）；例如 “⟦O#a8c5⟧”，也接受 “O#a8c5” 或 “a8c5”。不接受 “R#” 前缀的锚点。',
         },
         summary: {
           type: 'string',
@@ -199,8 +201,10 @@ async function executeCompressInner(
   }
   const request = parseRequest(record, deps.config)
   const state = deps.stateOf(session)
-  const span = resolveSpan(state, request.from)
+  const starts = allowedCompressionStarts(state)
+  const span = resolveSpan(state, request.from, starts)
   assertTurnStart(state, retryStateOf(session, state, retries))
+  assertAllowedStart(starts, span.from)
   const estimate = estimateMiss(state, [span], [request.summary])
   assertCostGuards(deps.config, estimate)
   markWrite()
@@ -302,6 +306,21 @@ function assertTurnStart(state: DecayState, retry?: CompressRetry): void {
   throw new DecayError(
     'compress：压缩只在每个新回合开始时进行。当前回合已经产生过工具结果或多次 assistant 输出，请在下一回合开始再压缩。',
   )
+}
+
+/**
+ * Enforce the summary-stack rule: `from` is either a live summary block's left
+ * anchor or the first selectable anchor after the last summary (the first
+ * selectable anchor when no summary exists).
+ * 中文：执行摘要堆栈规则：`from` 只能是存活摘要块的左锚点，或最后一个摘要后的第一个
+ * 可选锚点（没有摘要时就是第一个可选锚点）。
+ */
+function assertAllowedStart(starts: CompressionStarts, from: string): void {
+  if (from === starts.afterLast || starts.summaries.includes(from)) return
+  const hint = compressionStartHint(starts.summaries.length, starts.afterLast)
+  throw new DecayError(hint === null
+    ? 'compress：当前没有可作起点的锚点。'
+    : `compress：from${hint}。`)
 }
 
 /**

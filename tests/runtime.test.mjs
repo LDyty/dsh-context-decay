@@ -9,7 +9,8 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FakeSession } from './helpers.mjs'
+import { FakeSession, foldSession } from './helpers.mjs'
+import { formatAnchor } from '../lib/anchor.js'
 import { apply } from '../lib/index.js'
 
 function fakeContext(sessions, measurements) {
@@ -95,11 +96,15 @@ test('above 85% effective context the reminder requires one compression', async 
   const result = await preStep(listeners, session)
   assert.equal(result.messages.length, 1)
   const text = result.messages[0].content[0].text
+  const state = foldSession(session)
+  const first = state.nodes.find(node => node.left !== null
+    && (node.block || node.role === 'user' || node.role === 'assistant'))
+  assert.ok(first !== undefined && first.left !== null)
   assert.equal(
     text,
-    '有效窗口已大于85%，必须先压缩一次再继续做事。',
+    `有效窗口已大于85%，必须先压缩一次再继续做事。from只能选择${formatAnchor(first.left, 'O')}锚点。`,
   )
-  assert.doesNotMatch(text, /锚点|from/)
+  assert.doesNotMatch(text, /摘要锚点/)
 })
 
 test('each session view keeps its own pressure after switching sessions', async () => {

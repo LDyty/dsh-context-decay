@@ -11,6 +11,8 @@
  * 必须遵守的硬性保护用肯定句式明确写出。
  */
 
+import { formatAnchor } from './anchor.js'
+
 /**
  * System-prompt guidance contributed while the plugin is enabled.
  * 中文：插件启用时贡献到 system prompt 的 guidance 文本。
@@ -36,7 +38,8 @@ export const GUIDANCE = `上下文自觉压缩已启用。
 优先结果、决策和证据，不复述过程；过时材料标为历史，当前状态以最新摘要为准。摘要本身会被再次压缩：保留最新状态，合并仍有效的事实，去掉已被取代的细节。摘要大小与压缩范围匹配；不确定处标注。工具参数是 JSON；摘要优先单引号或中文引号，双引号写成 \\"。写摘要前自问：没有原文时读者还能继续吗？
 
 时机：
-每开始新的一轮，此轮最开始就是自觉压缩工具调用窗口，你必须考虑是否压缩、压缩多少，失败后可连续修正重试。`
+每开始新的一轮，此轮最开始就是自觉压缩工具调用窗口，你必须考虑是否压缩、压缩多少，失败后可连续修正重试。
+压缩时 from 只能选择摘要锚点（摘要块左侧的 O 锚点），或最后一个摘要后第一个可压缩锚点；没有摘要时选择第一个可压缩锚点。`
 
 /**
  * Absolute used-token thresholds for the internal performance tiers.
@@ -129,6 +132,35 @@ export interface ReminderInput {
   readonly tokens: number
   readonly window: number
   readonly ratio: number
+  /**
+   * Left anchors of live summary blocks, used to build the allowed-start hint.
+   * 中文：存活摘要块的左锚点，用于生成允许起点的提示。
+   */
+  readonly summaryAnchors?: readonly string[]
+  /**
+   * First selectable anchor after the last summary (or after the start of
+   * history); named only when it exists. 中文：最后一个摘要之后（或历史开头）第一个
+   * 可选锚点；只在存在时点名。
+   */
+  readonly afterLastSummaryAnchor?: string | null
+}
+
+/**
+ * Model-facing suffix describing the allowed `from` starts, without the leading
+ * `from` or the period. Returns null when no start can be chosen.
+ * 中文：描述允许起始锚点的模型可见短语，不含前面的 `from` 和句号；没有可用起点时返回 null。
+ */
+export function compressionStartHint(
+  summaryCount: number,
+  afterLastSummaryAnchor: string | null | undefined,
+): string | null {
+  const afterLast = afterLastSummaryAnchor === undefined || afterLastSummaryAnchor === null || afterLastSummaryAnchor === ''
+    ? null
+    : `${formatAnchor(afterLastSummaryAnchor, 'O')}锚点`
+  if (summaryCount > 0 && afterLast !== null) return `只能选择摘要锚点或${afterLast}`
+  if (summaryCount > 0) return '只能选择摘要锚点'
+  if (afterLast !== null) return `只能选择${afterLast}`
+  return null
 }
 
 /**
@@ -138,6 +170,9 @@ export interface ReminderInput {
  */
 export function reminderText(input: ReminderInput): string {
   const base = '必须先考虑一次是否压缩历史再继续做事。'
-  if (input.ratio <= HIGH_PRESSURE_RATIO) return base
-  return '有效窗口已大于85%，必须先压缩一次再继续做事。'
+  const text = input.ratio <= HIGH_PRESSURE_RATIO
+    ? base
+    : '有效窗口已大于85%，必须先压缩一次再继续做事。'
+  const hint = compressionStartHint(input.summaryAnchors?.length ?? 0, input.afterLastSummaryAnchor)
+  return hint === null ? text : `${text}from${hint}。`
 }
