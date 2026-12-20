@@ -114,7 +114,7 @@ test('a claimed user message predicts the anchor used by the turn-start reminder
   assert.ok(current !== undefined && current.left !== null)
   assert.ok(
     text.includes(
-      `压缩从from锚点到${formatAnchor(current.left, 'O')}之前的历史；${formatAnchor(current.left, 'O')}锚点的内容不属于历史，不要写进摘要。`,
+      `压缩从from锚点到${formatAnchor(current.left, 'O')}之前的历史（${formatAnchor(current.left, 'O')}锚点的内容不属于历史）。`,
     ),
   )
 })
@@ -144,7 +144,7 @@ test('above 85% effective context the reminder requires one compression', async 
   assert.equal(
     text,
     '有效窗口已大于85%，必须先压缩一次再继续做事。'
-      + `压缩从from锚点到${formatAnchor(currentTurn.left, 'O')}之前的历史；${formatAnchor(currentTurn.left, 'O')}锚点的内容不属于历史，不要写进摘要。`
+      + `压缩从from锚点到${formatAnchor(currentTurn.left, 'O')}之前的历史（${formatAnchor(currentTurn.left, 'O')}锚点的内容不属于历史）。`
       + `from只能选择${formatAnchor(first.left, 'O')}锚点。`,
   )
   assert.doesNotMatch(text, /摘要锚点/)
