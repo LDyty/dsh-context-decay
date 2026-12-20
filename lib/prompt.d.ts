@@ -90,6 +90,13 @@ export interface ReminderInput {
      * 可选锚点；只在存在时点名。
      */
     readonly afterLastSummaryAnchor?: string | null;
+    /**
+     * Left anchor of the first visible selectable message in the protected
+     * current turn. When present it is named as the exclusive end of the
+     * compressed history. 中文：受保护当前回合中第一条可见可选消息的左锚点；
+     * 存在时用它标明被压缩历史的排他终点。
+     */
+    readonly protectedTurnAnchor?: string | null;
 }
 /**
  * Model-facing suffix describing the allowed `from` starts, without the leading
@@ -99,7 +106,10 @@ export interface ReminderInput {
 export declare function compressionStartHint(summaryCount: number, afterLastSummaryAnchor: string | null | undefined): string | null;
 /**
  * One minimal turn-start reminder. Above 85% effective pressure it also
- * requires one compression before continuing.
+ * requires one compression before continuing. When the protected turn has an
+ * anchor, the reminder states that compression ends before it and excludes the
+ * current turn from the summary.
  * 中文：一条极简的回合开始提醒；有效窗口压力超过 85% 时再要求先压缩一次再继续做事。
+ * 受保护回合存在锚点时，提醒会明确压缩范围在该锚点之前结束，不把本回合内容写入摘要。
  */
 export declare function reminderText(input: ReminderInput): string;

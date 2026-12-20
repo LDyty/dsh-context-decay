@@ -56,6 +56,14 @@ export declare class DecayError extends Error {
  */
 export declare function carrierStartIndex(state: DecayState): number;
 /**
+ * Left anchor of the first visible message appended in the protected current
+ * turn, or null when that message is absent or not selectable. The reminder
+ * names it as the exclusive end of the compressed history.
+ * 中文：受保护当前回合中第一条可见消息的左锚点；消息不存在或不可选取时为 null。
+ * 提醒把这个锚点作为被压缩历史的排他终点。
+ */
+export declare function protectedTurnAnchor(state: DecayState): string | null;
+/**
  * Last surface index that may be folded in this request.
  * 中文：本次请求中最后一个允许折叠的 surface 下标。
  */

@@ -142,6 +142,13 @@ export interface ReminderInput {
    * 可选锚点；只在存在时点名。
    */
   readonly afterLastSummaryAnchor?: string | null
+  /**
+   * Left anchor of the first visible selectable message in the protected
+   * current turn. When present it is named as the exclusive end of the
+   * compressed history. 中文：受保护当前回合中第一条可见可选消息的左锚点；
+   * 存在时用它标明被压缩历史的排他终点。
+   */
+  readonly protectedTurnAnchor?: string | null
 }
 
 /**
@@ -164,14 +171,21 @@ export function compressionStartHint(
 
 /**
  * One minimal turn-start reminder. Above 85% effective pressure it also
- * requires one compression before continuing.
+ * requires one compression before continuing. When the protected turn has an
+ * anchor, the reminder states that compression ends before it and excludes the
+ * current turn from the summary.
  * 中文：一条极简的回合开始提醒；有效窗口压力超过 85% 时再要求先压缩一次再继续做事。
+ * 受保护回合存在锚点时，提醒会明确压缩范围在该锚点之前结束，不把本回合内容写入摘要。
  */
 export function reminderText(input: ReminderInput): string {
   const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
   const text = input.ratio <= HIGH_PRESSURE_RATIO
     ? base
     : '有效窗口已大于85%，必须先压缩一次再继续做事。'
+  const turnAnchor = input.protectedTurnAnchor
+  const scope = turnAnchor === undefined || turnAnchor === null || turnAnchor === ''
+    ? ''
+    : `压缩从from锚点到${formatAnchor(turnAnchor, 'O')}之前的历史，不要把本回合内容写进摘要。`
   const hint = compressionStartHint(input.summaryAnchors?.length ?? 0, input.afterLastSummaryAnchor)
-  return hint === null ? text : `${text}from${hint}。`
+  return hint === null ? `${text}${scope}` : `${text}${scope}from${hint}。`
 }

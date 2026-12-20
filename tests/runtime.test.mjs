@@ -103,9 +103,15 @@ test('above 85% effective context the reminder requires one compression', async 
   const first = state.nodes.find(node => node.left !== null
     && (node.block || node.role === 'user' || node.role === 'assistant'))
   assert.ok(first !== undefined && first.left !== null)
+  const currentTurn = state.nodes.find(node => node.appended
+    && node.createdAtTurn === state.openTurn
+    && node.left !== null)
+  assert.ok(currentTurn !== undefined && currentTurn.left !== null)
   assert.equal(
     text,
-    `有效窗口已大于85%，必须先压缩一次再继续做事。from只能选择${formatAnchor(first.left, 'O')}锚点。`,
+    '有效窗口已大于85%，必须先压缩一次再继续做事。'
+      + `压缩从from锚点到${formatAnchor(currentTurn.left, 'O')}之前的历史，不要把本回合内容写进摘要。`
+      + `from只能选择${formatAnchor(first.left, 'O')}锚点。`,
   )
   assert.doesNotMatch(text, /摘要锚点/)
 })

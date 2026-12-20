@@ -4,7 +4,7 @@
  *
  * 中文：自觉压缩提醒：每个新回合一条，仅有效窗口压力达到 10% 时注入；
  * 正文说明 compress 只能在每回合第一次工具或命令调用时使用，必须先考虑是否立即压缩历史；
- * 超过 85% 时再要求先压缩一次再继续做事。
+ * 当前回合有锚点时还注明压缩范围在该锚点之前结束；超过 85% 时再要求先压缩一次再继续做事。
  */
 
 import assert from 'node:assert/strict'
@@ -62,6 +62,42 @@ test('the reminder is a short new-turn prompt with no token or tier detail', () 
   assert.equal(
     reminderText({ tokens: 520_000, window: WINDOW, ratio: 520_000 / WINDOW }),
     base,
+  )
+})
+
+test('the reminder names the protected current-turn anchor as the exclusive end', () => {
+  const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
+  const end = formatAnchor('d7a3', 'O')
+  const scope = `压缩从from锚点到${end}之前的历史，不要把本回合内容写进摘要。`
+  assert.equal(
+    reminderText({
+      tokens: 300_000,
+      window: WINDOW,
+      ratio: 300_000 / WINDOW,
+      protectedTurnAnchor: 'd7a3',
+    }),
+    `${base}${scope}`,
+  )
+  const next = formatAnchor('c9d1', 'O')
+  assert.equal(
+    reminderText({
+      tokens: 300_000,
+      window: WINDOW,
+      ratio: 300_000 / WINDOW,
+      summaryAnchors: [],
+      afterLastSummaryAnchor: 'c9d1',
+      protectedTurnAnchor: 'd7a3',
+    }),
+    `${base}${scope}from只能选择${next}锚点。`,
+  )
+  assert.equal(
+    reminderText({
+      tokens: 700_000,
+      window: WINDOW,
+      ratio: 700_000 / WINDOW,
+      protectedTurnAnchor: 'd7a3',
+    }),
+    `有效窗口已大于85%，必须先压缩一次再继续做事。${scope}`,
   )
 })
 
