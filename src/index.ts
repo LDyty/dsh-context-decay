@@ -311,7 +311,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
   })
 
   ctx.on('agent/pre-step', async (payload: { agent?: AgentLike }, next: () => Promise<unknown>) => {
-    const decision = await next() as { kind: string; messages?: unknown[] }
+    const decision = await next() as { kind: string; messages?: MessageLike[] }
     if (decision.kind !== 'enter') return decision
     const sessionId = payload.agent?.session.id
     try {
@@ -331,7 +331,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
           reading,
           'turn-start',
           allowedCompressionStarts(state),
-          protectedTurnAnchor(state),
+          protectedTurnAnchor(state, decision.messages ?? []),
         )
         state.lastReminderTokens = Math.round(reading.tokens)
         state.lastReminderTurn = turn

@@ -23,8 +23,9 @@
  *    tool-call 消息的所有结果必须留在同一段）。
  */
 
-import { isSelectableNode } from './state.js'
+import { isAnchorable, isSelectableNode } from './state.js'
 import type { DecayState, NodeRecord } from './state.js'
+import type { MessageLike } from './types.js'
 import { formatAnchor } from './anchor.js'
 
 /**
@@ -77,19 +78,29 @@ export function carrierStartIndex(state: DecayState): number {
 }
 
 /**
- * Left anchor of the first visible message appended in the protected current
- * turn, or null when that message is absent or not selectable. The reminder
- * names it as the exclusive end of the compressed history.
+ * Left anchor of the first visible message in the protected current turn, or
+ * null when that message is absent or not selectable. Before the host appends
+ * the step's claimed messages, the first anchorable pending message predicts
+ * the anchor it will receive on append. The reminder names this anchor as the
+ * exclusive end of the compressed history.
  * 中文：受保护当前回合中第一条可见消息的左锚点；消息不存在或不可选取时为 null。
+ * 宿主尚未追加本步待提交消息时，用第一条可锚定的待提交消息预测它追加后获得的锚点。
  * 提醒把这个锚点作为被压缩历史的排他终点。
  */
-export function protectedTurnAnchor(state: DecayState): string | null {
+export function protectedTurnAnchor(
+  state: DecayState,
+  pending: readonly MessageLike[] = [],
+): string | null {
   if (state.openTurn === null) return null
   for (let index = carrierStartIndex(state); index < state.nodes.length; index += 1) {
     const node = state.nodes[index]!
     if (!node.appended || node.createdAtTurn !== state.openTurn) continue
     if (node.left === null) continue
     return isSelectableNode(node) ? node.left : null
+  }
+  for (const message of pending) {
+    if (!isAnchorable(message)) continue
+    return state.free[0] ?? state.anchorPool[0] ?? null
   }
   return null
 }

@@ -50,10 +50,13 @@ function fakeContext(sessions, measurements) {
   return { ctx, listeners, projection: () => projection }
 }
 
-async function preStep(listeners, session) {
+async function preStep(listeners, session, messages = []) {
   const listener = listeners.get('agent/pre-step')?.[0]
   assert.equal(typeof listener, 'function')
-  return listener({ agent: { session } }, async () => ({ kind: 'enter' }))
+  return listener(
+    { agent: { session }, messages },
+    async () => ({ kind: 'enter', ...(messages.length === 0 ? {} : { messages }) }),
+  )
 }
 
 test('new turns remind only at or above 10% effective pressure', async () => {
@@ -83,6 +86,37 @@ test('new turns remind only at or above 10% effective pressure', async () => {
   const nextTurn = await preStep(listeners, session)
   assert.equal(nextTurn.messages.length, 1)
   assert.equal(nextTurn.messages[0].source.reason, 'turn-start')
+})
+
+test('a claimed user message predicts the anchor used by the turn-start reminder', async () => {
+  const session = new FakeSession({ contextWindow: 60_000 })
+  session.turnStart()
+  const measurements = { [session.id]: 6_000 }
+  const { ctx, listeners } = fakeContext([session], measurements)
+  apply(ctx, {})
+
+  const claimed = {
+    id: 'claimed-user',
+    role: 'user',
+    content: [{ type: 'text', text: 'a message claimed before it is appended' }],
+    source: { kind: 'user' },
+  }
+  const reminder = await preStep(listeners, session, [claimed])
+  const notice = reminder.messages.find(message => message.source?.kind === 'context-decay')
+  assert.ok(notice !== undefined)
+  const text = notice.content[0].text
+  session.user('a message claimed before it is appended')
+  const state = foldSession(session)
+  const current = state.nodes.find(node => node.appended
+    && node.createdAtTurn === state.openTurn
+    && node.role === 'user'
+    && node.left !== null)
+  assert.ok(current !== undefined && current.left !== null)
+  assert.ok(
+    text.includes(
+      `压缩从from锚点到${formatAnchor(current.left, 'O')}之前的历史，不要把本回合内容写进摘要。`,
+    ),
+  )
 })
 
 test('above 85% effective context the reminder requires one compression', async () => {
