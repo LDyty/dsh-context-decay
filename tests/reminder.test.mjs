@@ -68,7 +68,7 @@ test('the reminder is a short new-turn prompt with no token or tier detail', () 
 test('the reminder names the protected current-turn anchor as the exclusive end', () => {
   const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
   const end = formatAnchor('d7a3', 'O')
-  const scope = `压缩从from锚点到${end}之前的历史，不要把本回合内容写进摘要。`
+  const scope = `压缩从from锚点到${end}之前的历史；${end}锚点的内容不属于历史，不要写进摘要。`
   assert.equal(
     reminderText({
       tokens: 300_000,

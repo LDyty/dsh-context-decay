@@ -107,9 +107,9 @@ export declare function compressionStartHint(summaryCount: number, afterLastSumm
 /**
  * One minimal turn-start reminder. Above 85% effective pressure it also
  * requires one compression before continuing. When the protected turn has an
- * anchor, the reminder states that compression ends before it and excludes the
- * current turn from the summary.
+ * anchor, the reminder states that compression ends before it and that the
+ * anchored content is not history.
  * 中文：一条极简的回合开始提醒；有效窗口压力超过 85% 时再要求先压缩一次再继续做事。
- * 受保护回合存在锚点时，提醒会明确压缩范围在该锚点之前结束，不把本回合内容写入摘要。
+ * 受保护回合存在锚点时，提醒会明确压缩范围在该锚点之前结束，且该锚点的内容不属于历史。
  */
 export declare function reminderText(input: ReminderInput): string;
