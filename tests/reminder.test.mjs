@@ -3,7 +3,8 @@
  * a short turn-start nudge, plus a required compression above 85%.
  *
  * 中文：自觉压缩提醒：每个新回合一条，仅有效窗口压力达到 10% 时注入；
- * 正文是一句简短的回合开始提示，超过 85% 时再要求先压缩一次再继续做事。
+ * 正文说明 compress 只能在每回合第一次工具或命令调用时使用，必须先考虑是否立即压缩历史；
+ * 超过 85% 时再要求先压缩一次再继续做事。
  */
 
 import assert from 'node:assert/strict'
@@ -48,10 +49,12 @@ test('tiers are based on used tokens, not the effective-window ratio', () => {
 })
 
 test('the reminder is a short new-turn prompt with no token or tier detail', () => {
-  const base = '必须先考虑一次现在是否立即调用工具压缩历史再继续做事。'
+  const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
   const text = reminderText({ tokens: 108_000, window: WINDOW, ratio: 108_000 / WINDOW })
   assert.equal(text, base)
-  assert.doesNotMatch(text, /自觉压缩提醒|来自自觉压缩工具|compress|spans|摘要|锚点|请|token|百分比|普通|长上下文|低效区/)
+  assert.match(text, /compress工具只能在每回合的第一次工具或命令调用时调用/)
+  assert.match(text, /必须先考虑是否立即压缩历史/)
+  assert.doesNotMatch(text, /自觉压缩提醒|来自自觉压缩工具|spans|摘要|锚点|请|token|百分比|普通|长上下文|低效区/)
   assert.equal(
     reminderText({ tokens: 300_000, window: WINDOW, ratio: 300_000 / WINDOW }),
     base,
@@ -63,7 +66,7 @@ test('the reminder is a short new-turn prompt with no token or tier detail', () 
 })
 
 test('above 85% effective context the reminder requires one compression', () => {
-  const base = '必须先考虑一次现在是否立即调用工具压缩历史再继续做事。'
+  const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
   const below = reminderText({ tokens: 300_000, window: WINDOW, ratio: 300_000 / WINDOW })
   assert.equal(below, base)
   assert.doesNotMatch(below, /有效窗口已大于85%/)
@@ -84,7 +87,7 @@ test('above 85% effective context the reminder requires one compression', () => 
 })
 
 test('the reminder appends the summary-stack start constraint', () => {
-  const base = '必须先考虑一次现在是否立即调用工具压缩历史再继续做事。'
+  const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
   const next = formatAnchor('c9d1', 'O')
   assert.equal(
     reminderText({
@@ -142,7 +145,10 @@ test('a folded notice restores the last reminder from the session log', () => {
   session.append('user/message', {
     id: 'notice-1',
     role: 'user',
-    content: [{ type: 'text', text: '必须先考虑一次现在是否立即调用工具压缩历史再继续做事。' }],
+    content: [{
+      type: 'text',
+      text: 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。',
+    }],
     source: { kind: 'context-decay', form: 'notice', atTokens: 1234, ratio: 0.0017 },
   }, { surfaceOp: 'append' })
   const state = foldSession(session)

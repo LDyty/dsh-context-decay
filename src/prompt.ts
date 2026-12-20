@@ -168,7 +168,7 @@ export function compressionStartHint(
  * 中文：一条极简的回合开始提醒；有效窗口压力超过 85% 时再要求先压缩一次再继续做事。
  */
 export function reminderText(input: ReminderInput): string {
-  const base = '必须先考虑一次现在是否立即调用工具压缩历史再继续做事。'
+  const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
   const text = input.ratio <= HIGH_PRESSURE_RATIO
     ? base
     : '有效窗口已大于85%，必须先压缩一次再继续做事。'

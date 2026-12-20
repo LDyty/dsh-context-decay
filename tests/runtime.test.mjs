@@ -71,7 +71,10 @@ test('new turns remind only at or above 10% effective pressure', async () => {
   const first = await preStep(listeners, session)
   assert.equal(first.messages.length, 1)
   assert.equal(first.messages[0].source.reason, 'turn-start')
-  assert.equal(first.messages[0].content[0].text, '必须先考虑一次现在是否立即调用工具压缩历史再继续做事。')
+  assert.equal(
+    first.messages[0].content[0].text,
+    'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。',
+  )
 
   const sameTurn = await preStep(listeners, session)
   assert.equal(sameTurn.messages, undefined)
