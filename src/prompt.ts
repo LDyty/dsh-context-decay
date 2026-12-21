@@ -178,10 +178,7 @@ export function compressionStartHint(
  * 受保护回合存在锚点时，提醒会明确压缩范围在该锚点之前结束，且该锚点的内容不属于历史。
  */
 export function reminderText(input: ReminderInput): string {
-  const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
-  const text = input.ratio <= HIGH_PRESSURE_RATIO
-    ? base
-    : '有效窗口已大于85%，必须先压缩一次再继续做事。'
+  const lead = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
   const turnAnchor = input.protectedTurnAnchor
   const anchor = turnAnchor === undefined || turnAnchor === null || turnAnchor === ''
     ? null
@@ -189,6 +186,9 @@ export function reminderText(input: ReminderInput): string {
   const scope = anchor === null
     ? ''
     : `压缩从from锚点到${anchor}之前的历史（${anchor}锚点的内容不属于历史）。`
+  const text = input.ratio <= HIGH_PRESSURE_RATIO
+    ? `${lead}${scope === '' ? '压缩历史。' : scope}`
+    : `有效窗口已大于85%，必须先压缩一次再继续做事。${scope}`
   const hint = compressionStartHint(input.summaryAnchors?.length ?? 0, input.afterLastSummaryAnchor)
-  return hint === null ? `${text}${scope}` : `${text}${scope}from${hint}。`
+  return hint === null ? text : `${text}from${hint}。`
 }
