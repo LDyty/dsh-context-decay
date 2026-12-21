@@ -126,7 +126,7 @@ bundle patch 保留官方后端但设置 `auto: false`，并保留 `/compact` �
   有效窗口压力与总窗口占用；
   提醒的最近触发回合和 token 数；
   已分配、回收可用、复用次数、可见节点、摘要块、锚点池；
-  摘要块行显示 `⟦S#<left>⟧`、右边界（可见时为 `F#`/`S#`，内部句柄显示为 `#<right>`，空时显示 `end`），内容弹层标题沿用节点显示的锚点类型；
+  摘要块行显示 `⟦S#<left>⟧`、右边界（可见时为 `F#`/`S#`，内部句柄显示为 `⟦#<right>⟧`，空时显示 `end`），内容弹层标题沿用节点显示的锚点类型；
   最近请求和可选的锚点开销。
 
 锚点行右侧有一个「查看」按钮。`src/content.ts` 在宿主 connection 的精确 Fetch 通道上注册 `GET /api/context-decay.node`（参数 `session`、`seq`），按持久 session id 与事件 seq 返回该消息的模型可见文本；认证由该通道负责，只有 owner Peer 能到达。正文不进入投影、checkpoint 或审计，单次响应上限 `CONTENT_MAX_CHARS`（40 000 字符），超出时截断并标记。connection 是可选依赖：注册放在 `ctx.inject(['connection'])` 里，服务就绪后激活；无头组合永不激活，不注册该路由（`debug` 开启时会打一行「内容路由已挂载」或跳过原因）。
