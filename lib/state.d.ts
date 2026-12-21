@@ -14,6 +14,7 @@
  * 句柄，不是计数；被压缩区间内部的句柄回到 free list，可被更新的消息复用，共享的
  * 左右边界保持引用计数。
  */
+import type { AnchorKind } from './anchor.js';
 import type { ContentBlock, MessageLike, SessionEventLike, SessionLike } from './types.js';
 /**
  * One derived message observed at replay time.
@@ -82,12 +83,17 @@ export interface NodeRecord {
  */
 export declare function isSelectableNode(node: NodeRecord): boolean;
 /**
- * Presentation kind of this node's anchor: `O` when it can start a span, `R`
- * otherwise. Right-boundary markers are never node anchors and render as `R`.
- * 中文：这个节点锚点的展示类型：可作起点为 `O`，否则为 `R`。
- * 右边界标记不是节点锚点，展示为 `R`。
+ * Seqs of the first anchorable appended message in each turn. Only a
+ * selectable first message is exposed as the turn's `F#` anchor.
+ * 中文：每个回合中第一条可锚定追加消息的 seq；只有可选的首条消息会显示为该回合的 F# 锚点。
  */
-export declare function anchorKindOf(node: NodeRecord): 'O' | 'R';
+export declare function turnFirstAnchorSeqs(state: DecayState): Set<number>;
+/**
+ * Model-visible anchor kind for one node: `S` for a summary block, `F` for a
+ * turn's first selectable message, or null for an internal-only handle.
+ * 中文：一个节点的模型可见锚点类型：摘要块为 `S`，回合首条可选消息为 `F`，其余内部句柄为 null。
+ */
+export declare function visibleAnchorKindOf(node: NodeRecord, turnFirstSeqs: ReadonlySet<number>): AnchorKind | null;
 /**
  * Provider usage of the latest assistant message.
  * 中文：最新 assistant 消息的 provider 用量。

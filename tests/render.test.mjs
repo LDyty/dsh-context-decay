@@ -33,22 +33,30 @@ export function decorate(session) {
   }
 }
 
-test('every anchorable message gets a distinct leading anchor', () => {
+test('turn-first messages get F anchors and internal-only handles stay hidden', () => {
   const session = longConversation(2)
   const { texts, decorations, state } = decorate(session)
-  const anchors = texts.slice(0, 5).map(text => text.match(/^⟦[OR]#([a-z0-9]{4})⟧/)?.[1])
-  assert.equal(anchors.length, 5)
-  for (const anchor of anchors) assert.match(anchor, /^[a-z0-9]{4}$/)
+  const anchors = texts
+    .map(text => text.match(/^⟦F#([a-z0-9]{4})⟧ /)?.[1])
+    .filter(anchor => anchor !== undefined)
+  assert.equal(anchors.length, 3)
   assert.equal(new Set(anchors).size, anchors.length)
-  assert.deepEqual(anchors, state.nodes.filter(node => node.left !== null).map(node => node.left))
+  const firstByTurn = new Map()
+  for (const node of state.nodes) {
+    if (!node.appended || node.createdAtTurn === null || node.left === null) continue
+    if (!firstByTurn.has(node.createdAtTurn)) firstByTurn.set(node.createdAtTurn, node.left)
+  }
+  assert.deepEqual(anchors, [...firstByTurn.values()])
   assert.equal(texts.length, 6)
+  assert.match(texts[1], /^assistant answer 0/)
+  assert.equal(decorations[1], undefined)
   // the tool-call-only current-turn assistant has no anchor
   // 中文：只有 tool-call 的当前回合 assistant 没有锚点
   assert.equal(texts.at(-1), '')
   assert.equal(decorations.at(-1), undefined)
 })
 
-test('selectable messages render O and tool results render R', () => {
+test('other selectable messages and tool results render without anchors', () => {
   const session = new FakeSession()
   session.turnStart()
   session.user('read the file')
@@ -56,15 +64,19 @@ test('selectable messages render O and tool results render R', () => {
   session.toolResult('call-1', 'file contents')
   session.assistant({ text: 'done' })
   session.endTurn()
-  const { texts } = decorate(session)
-  assert.match(texts[0], /^⟦O#[a-z0-9]{4}⟧ /)
+  const { texts, decorations } = decorate(session)
+  assert.match(texts[0], /^⟦F#[a-z0-9]{4}⟧ /)
   assert.equal(texts[1], '')
-  assert.match(texts[2], /^⟦R#[a-z0-9]{4}⟧ /)
-  assert.match(texts[3], /^⟦O#[a-z0-9]{4}⟧ /)
+  assert.equal(texts[2], 'file contents')
+  assert.equal(texts[3], 'done')
+  assert.equal(decorations[2], undefined)
+  assert.equal(decorations[3], undefined)
 })
 
-test('assistant decoration rewrites the existing text block and preserves block count', () => {
-  const session = longConversation(1)
+test('a turn-first assistant message is decorated in place without changing block count', () => {
+  const session = new FakeSession()
+  session.turnStart()
+  session.assistant({ text: 'first assistant message', reasoning: 'internal' })
   const { messages, rendered } = decorate(session)
   const original = messages.find(message => message.role === 'assistant')
   const decorated = rendered.find(message => message.id === original.id)
@@ -72,10 +84,10 @@ test('assistant decoration rewrites the existing text block and preserves block 
   for (let index = 0; index < original.content.length; index += 1) {
     assert.equal(decorated.content[index].type, original.content[index].type)
   }
-  assert.match(decorated.content.find(block => block.type === 'text').text, /^⟦O#[a-z0-9]{4}⟧ /)
+  assert.match(decorated.content.find(block => block.type === 'text').text, /^⟦F#[a-z0-9]{4}⟧ first assistant message$/)
 })
 
-test('an assistant message without a text block is never decorated with a new block', () => {
+test('an assistant message without a text block never gets a new block', () => {
   const session = new FakeSession()
   session.turnStart()
   session.user('question')
@@ -93,15 +105,15 @@ test('an assistant message without a text block is never decorated with a new bl
   assert.equal(decorated.content.length, 1)
 })
 
-test('a summary block renders its left anchor and adjacent blocks stay clean', () => {
+test('a summary block renders its S anchor and adjacent blocks stay clean', () => {
   const session = longConversation(2)
   let state = foldSession(session)
   const nodes = state.nodes.filter(node => node.left !== null)
   compressRange(session, nodes[0].seq, nodes[1].seq, 'First summary of the oldest exchange with enough detail.')
   const first = decorate(session)
-  assert.match(first.texts[0], /^⟦O#[a-z0-9]{4}⟧【摘要锚点】\nFirst summary/)
-  assert.doesNotMatch(first.texts[0], /⟦[OR]#[a-z0-9]{4}⟧$/)
-  assert.match(first.texts[1], /^⟦O#[a-z0-9]{4}⟧ /)
+  assert.match(first.texts[0], /^⟦S#[a-z0-9]{4}⟧ First summary/)
+  assert.doesNotMatch(first.texts[0], /【摘要锚点】/)
+  assert.match(first.texts[1], /^⟦F#[a-z0-9]{4}⟧ /)
 
   state = foldSession(session)
   const afterFirst = state.nodes.filter(node => node.left !== null)
@@ -109,21 +121,21 @@ test('a summary block renders its left anchor and adjacent blocks stay clean', (
   const secondEnd = afterFirst.filter(node => !node.block)[1]
   compressRange(session, secondStart.seq, secondEnd.seq, 'Second summary of the next exchange with enough detail.')
   const adjacent = decorate(session)
-  assert.match(adjacent.texts[0], /^⟦O#[a-z0-9]{4}⟧【摘要锚点】\nFirst summary/)
-  assert.match(adjacent.texts[1], /^⟦O#[a-z0-9]{4}⟧【摘要锚点】\nSecond summary/)
+  assert.match(adjacent.texts[0], /^⟦S#[a-z0-9]{4}⟧ First summary/)
+  assert.match(adjacent.texts[1], /^⟦S#[a-z0-9]{4}⟧ Second summary/)
 })
 
-test('a tail summary has no suffix until new content is appended', () => {
+test('a tail summary renders only its S anchor with no suffix', () => {
   const session = tailSession()
   const state = foldSession(session)
   const visible = state.nodes.filter(node => node.left !== null)
   compressRange(session, visible[0].seq, visible.at(-1).seq, 'Tail summary covering the whole visible history.')
   const folded = decorate(session)
-  assert.match(folded.texts[0], /^⟦O#[a-z0-9]{4}⟧【摘要锚点】\nTail summary/)
-  assert.doesNotMatch(folded.texts[0], /⟦[OR]#[a-z0-9]{4}⟧$/)
+  assert.match(folded.texts[0], /^⟦S#[a-z0-9]{4}⟧ Tail summary/)
+  assert.equal(folded.texts[0].match(/⟦[SF]#[a-z0-9]{4}⟧/g)?.length, 1)
 })
 
-test('a legacy stored summary marker is not duplicated by decoration', () => {
+test('a legacy stored summary marker is stripped by decoration', () => {
   const session = longConversation(2)
   const state = foldSession(session)
   const nodes = state.nodes.filter(node => node.left !== null)
@@ -138,27 +150,26 @@ test('a legacy stored summary marker is not duplicated by decoration', () => {
   const rendered = decorate(session)
   assert.match(
     rendered.texts[0],
-    /^⟦O#[a-z0-9]{4}⟧【摘要锚点】\nFirst summary whose marker is stored/,
+    /^⟦S#[a-z0-9]{4}⟧ First summary whose marker is stored/,
   )
-  assert.equal(rendered.texts[0].match(/【摘要锚点】/g)?.length, 1)
+  assert.doesNotMatch(rendered.texts[0], /【摘要锚点】/)
 })
 
-test('anchor overhead prices every prefix', () => {
+test('visible anchor prefixes are priced and hidden handles add nothing', () => {
   const session = longConversation(1)
   const state = foldSession(session)
-  // Three anchored messages; `⟦O#a8c5⟧ ` has 2 non-ASCII and 7 ASCII chars = 4 tokens each.
-  // 中文：三条带锚点消息；`⟦O#a8c5⟧ ` 有 2 个非 ASCII、7 个 ASCII 字符 = 各 4 token。
-  assert.equal(decorationOverheadTokens(state), 12)
+  // Two turn-first messages; `⟦F#a8c5⟧ ` has 2 non-ASCII and 6 ASCII chars = 4 tokens each.
+  // 中文：两条回合首条消息；`⟦F#a8c5⟧ ` 有 2 个非 ASCII、6 个 ASCII 字符 = 各 4 token。
+  assert.equal(decorationOverheadTokens(state), 8)
 
   const folded = longConversation(2)
   const before = foldSession(folded)
   const nodes = before.nodes.filter(node => node.left !== null)
   compressRange(folded, nodes[0].seq, nodes[1].seq, 'Summary priced with its prefix but no rendered suffix here.')
   const after = foldSession(folded)
-  // block prefix + three surviving messages; the block's right boundary is
-  // owned by the next visible message, so no suffix tokens are charged
-  // 中文：块前缀 + 三条存活消息；块的右边界由下一个可见消息负责，所以不计后缀 token
-  assert.equal(decorationOverheadTokens(after), 22)
+  // summary block + two surviving turn-first messages = 3 visible prefixes
+  // 中文：摘要块 + 两条存活回合首条消息 = 3 个可见前缀
+  assert.equal(decorationOverheadTokens(after), 12)
 
   const stored = longConversation(2)
   const storedBefore = foldSession(stored)
@@ -171,34 +182,34 @@ test('anchor overhead prices every prefix', () => {
   )
   const storedAfter = foldSession(stored)
   assert.equal(storedAfter.nodes.find(node => node.block)?.summaryMarker, true)
-  assert.equal(decorationOverheadTokens(storedAfter), 16)
+  assert.equal(decorationOverheadTokens(storedAfter), 12)
 })
 
 test('leading copied anchors are stripped from assistant replies at the request boundary', () => {
   const message = {
     role: 'assistant',
-    content: [{ type: 'text', text: '⟦O#a8c5⟧ ⟦R#c9d1⟧ Hello' }],
+    content: [{ type: 'text', text: '⟦S#a8c5⟧ ⟦F#c9d1⟧ Hello' }],
   }
-  const decorated = applyDecoration(message, { prefix: '⟦O#e2f3⟧ ' })
-  assert.equal(decorated.content[0].text, '⟦O#e2f3⟧ Hello')
+  const decorated = applyDecoration(message, { prefix: '⟦F#e2f3⟧ ' })
+  assert.equal(decorated.content[0].text, '⟦F#e2f3⟧ Hello')
 
   const legacy = {
     role: 'assistant',
-    content: [{ type: 'text', text: '⟦#a8c5⟧ Hello' }],
+    content: [{ type: 'text', text: '⟦O#a8c5⟧ ⟦R#c9d1⟧ Hello' }],
   }
-  assert.equal(applyDecoration(legacy, { prefix: '⟦O#e2f3⟧ ' }).content[0].text, '⟦O#e2f3⟧ Hello')
+  assert.equal(applyDecoration(legacy, { prefix: '⟦F#e2f3⟧ ' }).content[0].text, '⟦F#e2f3⟧ Hello')
 
   const plain = {
     role: 'assistant',
     content: [{ type: 'text', text: '[#99] Hello' }],
   }
-  assert.equal(applyDecoration(plain, { prefix: '⟦O#e2f3⟧ ' }).content[0].text, '⟦O#e2f3⟧ [#99] Hello')
+  assert.equal(applyDecoration(plain, { prefix: '⟦F#e2f3⟧ ' }).content[0].text, '⟦F#e2f3⟧ [#99] Hello')
 
   const user = {
     role: 'user',
-    content: [{ type: 'text', text: '⟦R#a8c5⟧ Hello' }],
+    content: [{ type: 'text', text: '⟦F#a8c5⟧ Hello' }],
   }
-  assert.equal(applyDecoration(user, { prefix: '⟦O#e2f3⟧ ' }).content[0].text, '⟦O#e2f3⟧ ⟦R#a8c5⟧ Hello')
+  assert.equal(applyDecoration(user, { prefix: '⟦F#e2f3⟧ ' }).content[0].text, '⟦F#e2f3⟧ ⟦F#a8c5⟧ Hello')
 })
 
 test('a message without a replayed surface anchor fails the request loudly', () => {
@@ -213,6 +224,6 @@ test('a message without a replayed surface anchor fails the request loudly', () 
 })
 
 test('multiple decorations concatenate in registration order', () => {
-  assert.deepEqual(mergeDecorations(undefined, { prefix: '⟦O#a8c5⟧ ' }), { prefix: '⟦O#a8c5⟧ ' })
+  assert.deepEqual(mergeDecorations(undefined, { prefix: '⟦F#a8c5⟧ ' }), { prefix: '⟦F#a8c5⟧ ' })
   assert.deepEqual(mergeDecorations({ prefix: 'a', suffix: 'b' }, { prefix: 'c' }), { prefix: 'ac', suffix: 'b' })
 })

@@ -67,7 +67,7 @@ test('the reminder is a short new-turn prompt with no token or tier detail', () 
 
 test('the reminder names the protected current-turn anchor as the exclusive end', () => {
   const lead = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
-  const end = formatAnchor('d7a3', 'O')
+  const end = formatAnchor('d7a3', 'F')
   const scope = `压缩从from锚点到${end}之前的历史（${end}锚点的内容不属于历史）。`
   assert.equal(
     reminderText({
@@ -78,7 +78,7 @@ test('the reminder names the protected current-turn anchor as the exclusive end'
     }),
     `${lead}${scope}`,
   )
-  const next = formatAnchor('c9d1', 'O')
+  const next = formatAnchor('c9d1', 'F')
   assert.equal(
     reminderText({
       tokens: 300_000,
@@ -124,7 +124,7 @@ test('above 85% effective context the reminder requires one compression', () => 
 
 test('the reminder appends the summary-stack start constraint', () => {
   const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
-  const next = formatAnchor('c9d1', 'O')
+  const next = formatAnchor('c9d1', 'F')
   assert.equal(
     reminderText({
       tokens: 300_000,
@@ -143,7 +143,7 @@ test('the reminder appends the summary-stack start constraint', () => {
       summaryAnchors: ['a8c5', 'b7d2'],
       afterLastSummaryAnchor: 'c9d1',
     }),
-    `${base}from只能选择摘要锚点或${next}锚点。`,
+    `${base}from只能选择S#锚点或${next}锚点。`,
   )
   assert.equal(
     reminderText({
@@ -153,7 +153,7 @@ test('the reminder appends the summary-stack start constraint', () => {
       summaryAnchors: ['a8c5'],
       afterLastSummaryAnchor: null,
     }),
-    `${base}from只能选择摘要锚点。`,
+    `${base}from只能选择S#锚点。`,
   )
   assert.equal(
     reminderText({
@@ -163,7 +163,7 @@ test('the reminder appends the summary-stack start constraint', () => {
       summaryAnchors: ['a8c5'],
       afterLastSummaryAnchor: 'c9d1',
     }),
-    `有效窗口已大于85%，必须先压缩一次再继续做事。from只能选择摘要锚点或${next}锚点。`,
+    `有效窗口已大于85%，必须先压缩一次再继续做事。from只能选择S#锚点或${next}锚点。`,
   )
 })
 

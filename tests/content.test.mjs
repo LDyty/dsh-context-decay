@@ -68,6 +68,15 @@ test('nodeTextOf renders text blocks and never leaves a split surrogate', () => 
   const cut = nodeTextOf({ id: 'm5', role: 'user', content: [{ type: 'text', text: '😀😀' }], source: {} }, 3)
   assert.deepEqual(cut, { text: '😀', truncated: true })
   assert.equal(nodeTextOf({ id: 'm6', role: 'user', content: [{ type: 'text', text: 'x'.repeat(40) }], source: {} }, CONTENT_MAX_CHARS).truncated, false)
+  assert.deepEqual(
+    nodeTextOf({
+      id: 'm7',
+      role: 'user',
+      content: [{ type: 'text', text: '【摘要锚点】\nClean legacy summary body' }],
+      source: { kind: 'context-decay', form: 'summary' },
+    }),
+    { text: 'Clean legacy summary body', truncated: false },
+  )
 })
 
 test('the content route answers one message by session id and seq', async () => {

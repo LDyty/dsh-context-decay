@@ -1,10 +1,10 @@
 /**
- * Anchor arguments and pool behavior: visible `⟦O#a8c5⟧` / `⟦R#a8c5⟧`,
- * legacy `⟦#a8c5⟧`, bare `O#a8c5` / `R#a8c5` / `#a8c5`, and raw `a8c5` forms;
+ * Anchor arguments and pool behavior: visible `⟦S#a8c5⟧` / `⟦F#a8c5⟧`,
+ * legacy `⟦O#a8c5⟧` / `⟦R#a8c5⟧` / `⟦#a8c5⟧`, bare forms, and raw `a8c5`;
  * `to` also accepts `end`.
  *
- * 中文：锚点参数与锚点池行为：接受可见 `⟦O#a8c5⟧`/`⟦R#a8c5⟧`、旧式
- * `⟦#a8c5⟧`、裸 `O#a8c5`/`R#a8c5`/`#a8c5`、裸 `a8c5`；`to` 还接受 `end`。
+ * 中文：锚点参数与锚点池行为：接受可见 `⟦S#a8c5⟧`/`⟦F#a8c5⟧`、旧式
+ * `⟦O#a8c5⟧`/`⟦R#a8c5⟧`/`⟦#a8c5⟧`、裸写法与裸 `a8c5`；`to` 还接受 `end`。
  */
 
 import assert from 'node:assert/strict'
@@ -26,11 +26,11 @@ import { FakeSession, foldSession } from './helpers.mjs'
 const A = 'a8c5'
 const B = 'c9d1'
 
-test('anchor arguments accept visible O/R, legacy, bare, raw, and padded forms', () => {
+test('anchor arguments accept visible S/F, legacy forms, bare, raw, and padded forms', () => {
   for (const value of [
-    '⟦O#a8c5⟧', '⟦R#a8c5⟧', '⟦#a8c5⟧',
-    'O#a8c5', 'R#a8c5', '#a8c5', 'a8c5',
-    '  ⟦O#A8C5⟧  ', '  R#A8C5  ',
+    '⟦S#a8c5⟧', '⟦F#a8c5⟧', '⟦O#a8c5⟧', '⟦R#a8c5⟧', '⟦#a8c5⟧',
+    'S#a8c5', 'F#a8c5', 'O#a8c5', 'R#a8c5', '#a8c5', 'a8c5',
+    '  ⟦S#A8C5⟧  ', '  F#A8C5  ',
   ]) {
     assert.equal(parseAnchorArgument(value), A, JSON.stringify(value))
   }
@@ -41,33 +41,36 @@ test('anchor arguments accept visible O/R, legacy, bare, raw, and padded forms',
 
 test('bound parsing keeps the "end" sentinel separate from anchor text', () => {
   assert.equal(parseAnchorBound('end'), 'end')
-  assert.equal(parseAnchorBound('⟦O#c9d1⟧'), B)
-  assert.equal(parseAnchorBound('⟦R#c9d1⟧'), B)
-  assert.equal(parseAnchorBound('O#c9d1'), B)
+  assert.equal(parseAnchorBound('⟦S#c9d1⟧'), B)
+  assert.equal(parseAnchorBound('⟦F#c9d1⟧'), B)
+  assert.equal(parseAnchorBound('S#c9d1'), B)
   assert.equal(parseAnchorBound('⟦#c9d1⟧'), B)
   assert.equal(parseAnchorBound('#c9d1'), B)
   assert.equal(parseAnchorBound('END'), null)
   assert.equal(parseAnchorBound('⟦O#end⟧'), null)
 })
 
-test('format, parse, and strip handle both kinds and the legacy prefix', () => {
-  assert.equal(formatAnchor(A), '⟦O#a8c5⟧')
-  assert.equal(formatAnchor(A, 'O'), '⟦O#a8c5⟧')
-  assert.equal(formatAnchor(A, 'R'), '⟦R#a8c5⟧')
+test('format, parse, and strip handle S/F and legacy anchor text', () => {
+  assert.equal(formatAnchor(A, 'S'), '⟦S#a8c5⟧')
+  assert.equal(formatAnchor(A, 'F'), '⟦F#a8c5⟧')
+  assert.equal(parseAnchor('⟦S#a8c5⟧ text'), A)
+  assert.equal(parseAnchor('⟦F#a8c5⟧ text'), A)
   assert.equal(parseAnchor('⟦O#a8c5⟧ text'), A)
   assert.equal(parseAnchor('⟦R#a8c5⟧ text'), A)
   assert.equal(parseAnchor('⟦#a8c5⟧ text'), A)
   assert.equal(parseAnchor('text only'), null)
+  assert.equal(stripLeadingAnchors('⟦S#a8c5⟧ ⟦F#c9d1⟧ reply'), 'reply')
+  assert.equal(stripLeadingAnchors('⟦S#A8C5⟧ reply'), 'reply')
   assert.equal(stripLeadingAnchors('⟦O#a8c5⟧ ⟦R#c9d1⟧ reply'), 'reply')
-  assert.equal(stripLeadingAnchors('⟦O#A8C5⟧ reply'), 'reply')
-  assert.equal(stripAnchors('see ⟦O#a8c5⟧ and [#3]'), 'see and [#3]')
-  assert.equal(stripAnchors('see ⟦R#a8c5⟧ and [#3]'), 'see and [#3]')
+  assert.equal(stripAnchors('see ⟦S#a8c5⟧ and [#3]'), 'see and [#3]')
+  assert.equal(stripAnchors('see ⟦F#a8c5⟧ and [#3]'), 'see and [#3]')
   assert.equal(stripAnchors('keep [a8c5] as ordinary content'), 'keep [a8c5] as ordinary content')
 })
 
-test('the O/R prefix is presentation only and does not change the handle', () => {
-  assert.equal(parseAnchorArgument('⟦O#a8c5⟧'), parseAnchorArgument('⟦R#a8c5⟧'))
-  assert.equal(parseAnchorArgument('O#a8c5'), parseAnchorArgument('R#a8c5'))
+test('the type prefix is presentation only and does not change the handle', () => {
+  assert.equal(parseAnchorArgument('⟦S#a8c5⟧'), parseAnchorArgument('⟦F#a8c5⟧'))
+  assert.equal(parseAnchorArgument('S#a8c5'), parseAnchorArgument('F#a8c5'))
+  assert.equal(parseAnchorArgument('⟦S#a8c5⟧'), parseAnchorArgument('a8c5'))
   assert.equal(parseAnchorArgument('⟦O#a8c5⟧'), parseAnchorArgument('a8c5'))
 })
 

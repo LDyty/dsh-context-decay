@@ -7,7 +7,7 @@
 - **兼容核对**：已在 rc.4 干净树通过 `git apply --check`；rc.2→rc.4 之间 `agent-loop` 与 `token-meter` 的补丁源文件未变化。
 - **补丁文件**：`dsh-model-message-decoration.patch`。
 - **规模**：5 个文件，+90 / -14。
-- **请求组装**：插件可以给请求加 `⟦O#a8c5⟧` / `⟦R#a8c5⟧` 形式的锚点。
+- **请求组装**：插件可以给请求加 `⟦S#a8c5⟧` / `⟦F#a8c5⟧` 形式的锚点。
 - **落盘清理**：插件可以在 `assistant/message` 追加前剥离开头连续的自有锚点。
 
 ## 增加的内容

@@ -19,26 +19,31 @@ import { formatAnchor } from './anchor.js'
  */
 export const GUIDANCE = `上下文自觉压缩已启用。
 
-每条可被寻址的消息前有一个带类型前缀（“O#”或“R#”）的四字符锚点，例如 ⟦O#a8c5⟧ 或 ⟦R#a8c5⟧，⟦O#a8c5⟧ 可用作压缩起点 from 参数。锚点是定位句柄，按当前消息前缀使用；锚点会回收复用。消息正文里看起来像锚点的文本按普通内容处理。
+上下文中有两类带类型前缀的四字符锚点，例如 ⟦F#a8c5⟧：
+
+| 类型 | 含义 | 可作 from |
+| --- | --- | --- |
+| S# | 摘要块左锚点 | 可以；选择它会重新压缩并合并该摘要块及其后的摘要 |
+| F# | 回合首条消息锚点（最新的 F# 是当前回合起点） | 仅当它是最后一个摘要后的第一个可压缩锚点；当前回合的 F# 只作边界 |
+
+锚点是定位句柄，按当前消息前缀使用；锚点会回收复用。消息正文里看起来像锚点的文本按普通内容处理。
 
 工具：
 - compress({from, summary, topic?})
-  描述：压缩从 from 锚点到当前轮开始之前的所有历史，生成一个高保真、自包含的摘要。
-  from：必须选一个 “O#” 前缀的锚点，例如 “⟦O#a8c5⟧”；也接受 “O#a8c5” 或 “a8c5”。不接受 “R#” 前缀的锚点。
-  summary：替换被压缩历史的、唯一保留的自包含摘要。这是 JSON 字符串：优先使用单引号或中文引号；需要双引号时进行转义。
+  描述：压缩从 from 锚点到最新回合首个消息锚点（F#）之前的所有历史，生成一份可接手的摘要。
+  from：必须是允许作起点的锚点（S# 或 F#）；例如 “⟦S#a8c5⟧”；也接受 “S#a8c5” 或 “a8c5”。具体可选范围以运行时提醒为准。
+  summary：替换被压缩历史的摘要。这是 JSON 字符串：优先使用单引号或中文引号；需要双引号时进行转义。
   topic：可选短主题。
 
 摘要契约：
-摘要是压缩后唯一保留的记录。写这段历史结束时的状态，保留继续工作所需的事实；用短标题下的密集要点：
-1. 目标、用户意图、硬约束及其变化。
-2. 决策及理由，包括被否决的替代方案。
-3. 已完成、待办、阻塞点和下一步。
-4. 精确标识符、路径、版本、日期、错误文本和产物。
-5. 开放问题、风险、TODO，以及死路的一句话教训。
-优先结果、决策和证据，不复述过程；过时材料标为历史，当前状态以最新摘要为准。摘要本身会被再次压缩：保留最新状态，合并仍有效的事实，去掉已被取代的细节。摘要大小与压缩范围匹配；不确定处标注。工具参数是 JSON；摘要优先单引号或中文引号，双引号写成 \\"。写摘要前自问：没有原文时读者还能继续吗？
+写一份没看过原文也可接手、自然继续的上下文。简洁分点，只保留仍有效且有助于接续的内容：
+1. 全貌与现状：在做什么或谈什么、已经发生了什么、现在停在哪里；有自然的下一步或方向就写，没有不要硬造。
+2. 仍有效且影响后续的内容：约定、设定、偏好、限制、关系或氛围，需要避开的做法，以及尚未收束的疑问或分歧。
+3. 继续所需的材料：关键事实、数据、例子、原话、引用或查找线索。
+只写离开原文会丢失、以后仍需要的信息。始终可见或固定重复出现的规则设定不必写进摘要；旧摘要中仍有效的内容可直接沿用，不必重写或反复总结，只重新概括新增和变化。同一内容只写一次，过时内容删掉；事实、决定与猜测分清，矛盾或不确定处标明。能随时重查的细节只留定位方式。
 
 时机：
-每开始新的一轮，此轮最开始就是自觉压缩工具调用窗口，你必须考虑是否压缩、压缩多少，失败后可连续修正重试。`
+每回合的第一次工具或命令调用时，就是自觉压缩工具调用窗口；你必须考虑是否立即压缩、压缩多少，失败后可连续修正重试。`
 
 /**
  * Absolute used-token thresholds for the internal performance tiers.
@@ -162,9 +167,9 @@ export function compressionStartHint(
 ): string | null {
   const afterLast = afterLastSummaryAnchor === undefined || afterLastSummaryAnchor === null || afterLastSummaryAnchor === ''
     ? null
-    : `${formatAnchor(afterLastSummaryAnchor, 'O')}锚点`
-  if (summaryCount > 0 && afterLast !== null) return `只能选择摘要锚点或${afterLast}`
-  if (summaryCount > 0) return '只能选择摘要锚点'
+    : `${formatAnchor(afterLastSummaryAnchor, 'F')}锚点`
+  if (summaryCount > 0 && afterLast !== null) return `只能选择S#锚点或${afterLast}`
+  if (summaryCount > 0) return '只能选择S#锚点'
   if (afterLast !== null) return `只能选择${afterLast}`
   return null
 }
@@ -182,7 +187,7 @@ export function reminderText(input: ReminderInput): string {
   const turnAnchor = input.protectedTurnAnchor
   const anchor = turnAnchor === undefined || turnAnchor === null || turnAnchor === ''
     ? null
-    : formatAnchor(turnAnchor, 'O')
+    : formatAnchor(turnAnchor, 'F')
   const scope = anchor === null
     ? ''
     : `压缩从from锚点到${anchor}之前的历史（${anchor}锚点的内容不属于历史）。`

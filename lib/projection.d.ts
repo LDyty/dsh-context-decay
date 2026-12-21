@@ -17,12 +17,13 @@
  * 集合都是普通数组或 record。
  */
 import type { DecayState } from './state.js';
+import type { AnchorKind } from './anchor.js';
 import type { SessionEventLike } from './types.js';
 /**
  * Bump when the fold semantics or the wire fields change.
  * 中文：fold 语义或 wire 字段变化时递增。
  */
-export declare const DECAY_PROJECTION_VERSION = 7;
+export declare const DECAY_PROJECTION_VERSION = 8;
 /**
  * Host-side pressure snapshot shown beside the model-facing reminder.
  * 中文：显示在模型侧提醒旁边的宿主侧压力快照。
@@ -97,6 +98,7 @@ export interface ContextDecayNodeView {
     readonly createdAtTurn: number | null;
     readonly appended: boolean;
     readonly summaryChars: number;
+    readonly anchorKind: AnchorKind | null;
 }
 /**
  * Client-visible state of the anchor space and its blocks.

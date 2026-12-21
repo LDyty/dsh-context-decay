@@ -23,7 +23,7 @@
  *    tool-call 消息的所有结果必须留在同一段）。
  */
 
-import { isAnchorable, isSelectableNode } from './state.js'
+import { isAnchorable, isSelectableNode, turnFirstAnchorSeqs, visibleAnchorKindOf } from './state.js'
 import type { DecayState, NodeRecord } from './state.js'
 import type { MessageLike } from './types.js'
 import { formatAnchor } from './anchor.js'
@@ -189,7 +189,7 @@ export function resolveSpan(
   const startIndex = state.nodes.findIndex(node => node.left === requestedFrom)
   if (startIndex < 0) {
     throw new DecayError(
-      `compress：找不到锚点 “${requestedFrom}”；请使用当前请求中带 ⟦O#...⟧ 前缀的锚点。`,
+      `compress：找不到锚点 “${requestedFrom}”；请使用当前请求中的 S# 摘要锚点或 F# 回合首条消息锚点。`,
     )
   }
   const compressibleEnd = compressibleEndIndex(state)
@@ -207,17 +207,19 @@ export function resolveSpan(
   ])
   if (!cuts[startIndex]) {
     const blocked = state.nodes[startIndex]!
-    const blockedKind = isSelectableNode(blocked) ? 'O' : 'R'
+    const firstSeqs = turnFirstAnchorSeqs(state)
+    const blockedKind = visibleAnchorKindOf(blocked, firstSeqs)
+    const blockedLabel = blockedKind === null ? `#${requestedFrom}` : formatAnchor(requestedFrom, blockedKind)
     const label = blocked.role === 'tool' ? 'tool 结果锚点' : '会切开 tool call 与结果的锚点'
     const previous = previousSelectableLeft(state, startIndex, cuts, allowedSet)
     const next = previous === null ? nextSelectableLeft(state, startIndex, compressibleEnd, cuts, allowedSet) : null
     const suggestion = previous !== null
-      ? `请改用前一个可作起点的锚点 ${formatAnchor(previous, 'O')}。`
+      ? `请改用前一个可作起点的锚点 ${anchorLabel(state, previous, firstSeqs)}。`
       : next !== null
-        ? `请改用后一个可作起点的锚点 ${formatAnchor(next, 'O')}。`
+        ? `请改用后一个可作起点的锚点 ${anchorLabel(state, next, firstSeqs)}。`
         : '当前没有可作起点的锚点。'
     throw new DecayError(
-      `compress：“from” ${formatAnchor(requestedFrom, blockedKind)} 是 ${label}，不能作起点；${suggestion}`,
+      `compress：“from” ${blockedLabel} 是 ${label}，不能作起点；${suggestion}`,
     )
   }
   if (!cuts[compressibleEnd + 1]) {
@@ -239,6 +241,18 @@ export function resolveSpan(
     shadowed,
     shadowedTokens: shadowed.reduce((sum, node) => sum + node.tokens, 0),
   }
+}
+
+/**
+ * Render one available start in the error path: `S#` for a summary block,
+ * `F#` for a turn's first message, or a bare internal handle otherwise.
+ * 中文：错误路径中的起点展示：摘要块为 S#，回合首条消息为 F#，其余用裸内部句柄。
+ */
+function anchorLabel(state: DecayState, anchor: string, firstSeqs: ReadonlySet<number>): string {
+  const node = state.nodes.find(candidate => candidate.left === anchor)
+  if (node === undefined) return `#${anchor}`
+  const kind = visibleAnchorKindOf(node, firstSeqs)
+  return kind === null ? `#${anchor}` : formatAnchor(anchor, kind)
 }
 
 /**

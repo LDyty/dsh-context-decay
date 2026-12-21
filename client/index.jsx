@@ -73,11 +73,10 @@ const copy = {
   'panel.foldable': '可压缩至 {anchor}',
   'panel.freeIds': '回收锚点',
   'panel.summary': '摘要块',
-  'panel.summaryAnchor': '【摘要锚点】',
   'panel.fold': '压缩 {pair} → 层级 {tier}',
   'panel.append': '分配 {anchor}',
   'panel.mechanism': '机制图解',
-  'panel.mechanismCaption': '被压缩区间内部的锚点回到锚点池；后续消息优先复用。摘要块保留左右边界作为自身句柄，因此边界锚点继续可见。',
+  'panel.mechanismCaption': '被压缩区间内部的锚点回到锚点池；后续消息优先复用。摘要块保留左锚点并显示为 S#，每回合首条消息显示为 F#。',
   'panel.live': '实时',
   'panel.offline': '无投影',
   'role.user': '用户',
@@ -87,7 +86,7 @@ const copy = {
   'tip.pressure': '下一次请求占有效窗口（总窗口 − 输出预留）的比例；与提醒使用同一读数。',
   'tip.window': '有效窗口 = 总窗口 − 输出预留（来自 request/header.config.maxTokens）。',
   'tip.occupancyLine': '与内置上下文进度使用同一个总窗口分母；上面的有效窗口压力用于提醒。',
-  'tip.reminders': '每开始新的一轮，若有效窗口压力达到 10%，注入一条短提醒；有当前回合锚点时，提醒中的考虑句直接写明压缩范围（「compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩从from锚点到本回合第一条消息的锚点之前的历史（该锚点的内容不属于历史）。」），没有当前回合锚点时仍写“压缩历史”。超过 85% 时提醒改为「有效窗口已大于85%，必须先压缩一次再继续做事」，有当前回合锚点时再追加同一范围句。提醒末尾给出允许的 from 起点：摘要锚点或最后一个摘要后的第一个可压缩锚点。低于 10% 不提醒。',
+  'tip.reminders': '每开始新的一轮，若有效窗口压力达到 10%，注入一条短提醒；有当前回合锚点时，提醒中的考虑句直接写明压缩范围（「compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩从from锚点到本回合第一条消息的锚点之前的历史（该锚点的内容不属于历史）。」），没有当前回合锚点时仍写“压缩历史”。超过 85% 时提醒改为「有效窗口已大于85%，必须先压缩一次再继续做事」，有当前回合锚点时再追加同一范围句。提醒末尾给出允许的 from 起点：S# 摘要锚点或最后一个摘要后的首个 F# 锚点。低于 10% 不提醒。',
   'tip.interval': '提醒只在每轮开始时触发；低于有效窗口 10% 不提醒。',
   'tip.lastReminder': '最近一次提醒所在回合与当时的 token 数。',
   'tip.request': '本会话第 N 次被装饰的模型请求；跨进程重启保持连续。',
@@ -98,7 +97,7 @@ const copy = {
   'tip.allocated': '本会话已分配锚点次数；复用回收锚点也计数。',
   'tip.free': '被压缩释放、可供后续消息复用的锚点。',
   'tip.reused': '分配时取用回收锚点、而非新锚点的次数。',
-  'tip.visible': '当前带锚点的模型可见节点数。',
+  'tip.visible': '当前带内部句柄的模型可见节点数。',
   'tip.statsBlocks': '当前 surface 上的活动摘要块数。',
   'tip.pool': '已经预生成、尚未发放的锚点数量；低于低水位时会自动扩池。',
   'tip.timeline': '实时锚点按上下文顺序排列：最新的消息在最上面，向下滚动查看更早的消息。锚点是句柄，不代表顺序。',
@@ -248,31 +247,22 @@ function formatExactTokens(value) {
 }
 
 /**
- * Presentation kind of one node's anchor: `O` can start a compression span,
- * `R` cannot (tool results and right-boundary markers).
- * 中文：节点锚点的展示类型：`O` 可作压缩起点，`R` 不可（tool 结果、右边界标记）。
+ * Anchor text for the panel: visible S#/F# anchors keep their type prefix;
+ * internal-only handles render as bare `#handle`.
+ * 中文：面板锚点文本：可见的 S#/F# 保留类型前缀，内部句柄显示为裸 `#handle`。
  */
-function anchorKind(node) {
-  return node?.block || node?.role === 'user' || node?.role === 'assistant' ? 'O' : 'R'
+function anchorText(anchor, kind = null) {
+  return kind === null ? `#${anchor}` : `⟦${kind}#${anchor}⟧`
 }
 
 /**
- * Model-visible anchor text for the panel.
- * 中文：面板显示的模型可见锚点文本。
- */
-function anchorText(anchor, kind = 'O') {
-  return `⟦${kind}#${anchor}⟧`
-}
-
-/**
- * Kind of one anchor handle as the model sees it: the kind of the visible node
- * that owns it, or `R` when no node owns it (a boundary-only marker).
- * 中文：一个锚点句柄在模型侧的展示类型：由拥有它的可见节点决定；没有节点拥有时
- * （纯边界标记）为 `R`。
+ * Kind of one anchor handle as the model sees it, or null when its owner's
+ * handle is internal-only.
+ * 中文：一个锚点句柄在模型侧的展示类型；所属节点句柄仅内部使用时为 null。
  */
 function anchorKindOfAnchor(anchor, nodes) {
   const owner = Array.isArray(nodes) ? nodes.find(node => node.left === anchor) : undefined
-  return owner === undefined ? 'R' : anchorKind(owner)
+  return owner?.anchorKind ?? null
 }
 
 /**
@@ -316,7 +306,7 @@ function barWidth(tokens, maxTokens) {
  * Live node one row of the diagram.
  * 中文：图中一行的 live 节点。
  */
-function NodeRow({ node, maxTokens, currentTurn, foldableEnd, pulsing, entering = false, enteringDelay = 0, ghost = false, onSelect, t, rightKind = 'R' }) {
+function NodeRow({ node, maxTokens, currentTurn, foldableEnd, pulsing, entering = false, enteringDelay = 0, ghost = false, onSelect, t, rightKind = null }) {
   const isCurrent = node.appended === true && node.createdAtTurn === currentTurn
   const foldable = foldableEnd !== null && node.seq <= foldableEnd
   const width = barWidth(node.tokens, maxTokens)
@@ -331,7 +321,7 @@ function NodeRow({ node, maxTokens, currentTurn, foldableEnd, pulsing, entering 
       <div className={`dcd-node dcd-node--block${motion}`} style={motionStyle}>
         <div className="dcd-node-top">
           <span className="dcd-anchor dcd-anchor--block" title={t('tip.anchor')}>
-            {anchorText(node.left, 'O')}{t('panel.summaryAnchor')}–{node.right === null ? 'end' : anchorText(node.right, rightKind)}
+            {anchorText(node.left, 'S')}–{node.right === null ? 'end' : anchorText(node.right, rightKind)}
           </span>
           <button type="button" className="dcd-view" title={t('tip.content')} onClick={() => onSelect(node)}>{t('panel.content.open')}</button>
           <span className="dcd-tier" title={t('tip.tier')}>T{node.tier}</span>
@@ -348,7 +338,7 @@ function NodeRow({ node, maxTokens, currentTurn, foldableEnd, pulsing, entering 
   return (
     <div className={`dcd-node${isCurrent ? ' is-current' : ''}${foldable ? ' is-foldable' : ''}${motion}`} style={motionStyle}>
       <div className="dcd-node-top">
-        <span className="dcd-anchor" title={t('tip.anchor')}>{anchorText(node.left, anchorKind(node))}</span>
+        <span className="dcd-anchor" title={t('tip.anchor')}>{anchorText(node.left, node.anchorKind)}</span>
         <button type="button" className="dcd-view" title={t('tip.content')} onClick={() => onSelect(node)}>{t('panel.content.open')}</button>
         <span className={`dcd-role dcd-role--${key}`} title={t(`role.${key}`)}>{t(`role.${key}`)}</span>
         {isCurrent && <span className="dcd-lock" title={t('tip.protected')}>{t('panel.protected')}</span>}
@@ -369,12 +359,12 @@ function Mechanism({ t }) {
       <summary>{t('panel.mechanism')}</summary>
       <div className="dcd-mech-stage" aria-hidden>
         <div className="dcd-mech-msgs">
-          <span className="dcd-mech-msg">{anchorText('a8c5')}</span>
-          <span className="dcd-mech-msg">{anchorText('c9d1')}</span>
-          <span className="dcd-mech-msg">{anchorText('e2f3')}</span>
+          <span className="dcd-mech-msg">{anchorText('a8c5', 'F')}</span>
+          <span className="dcd-mech-msg">{anchorText('c9d1', 'F')}</span>
+          <span className="dcd-mech-msg">{anchorText('e2f3', 'F')}</span>
         </div>
         <span className="dcd-mech-arrow">→</span>
-        <span className="dcd-mech-sum">{anchorText('a8c5')}{t('panel.summaryAnchor')}…{anchorText('e2f3')} T1</span>
+        <span className="dcd-mech-sum">{anchorText('a8c5', 'S')}…{anchorText('e2f3', 'F')} T1</span>
         <span className="dcd-mech-arrow">→</span>
           <span className="dcd-mech-free">{'#c9d1'} 回收</span>
       </div>
@@ -419,7 +409,7 @@ export function ContextDecayPanel({ useProjection, sessionId, t }) {
     if (detailAbort.current !== null) detailAbort.current.abort()
     const controller = new AbortController()
     detailAbort.current = controller
-    setDetail({ anchor: node.left, kind: anchorKind(node), block: node.block, seq: node.seq, role: node.role, status: 'loading', text: '', truncated: false, error: null })
+    setDetail({ anchor: node.left, kind: node.anchorKind, block: node.block, seq: node.seq, role: node.role, status: 'loading', text: '', truncated: false, error: null })
     void loadNodeContent(sessionId, node.seq, controller.signal).then((payload) => {
       if (controller.signal.aborted) return
       setDetail(current => current === null || current.seq !== node.seq ? current : {
@@ -491,13 +481,13 @@ export function ContextDecayPanel({ useProjection, sessionId, t }) {
       if (node.block) {
         events.push({
           kind: 'fold',
-          pair: `[${anchorText(node.left, 'O')}, ${node.right === null ? 'end' : anchorText(node.right, anchorKindOfAnchor(node.right, nodes))})`,
+          pair: `[${anchorText(node.left, 'S')}, ${node.right === null ? 'end' : anchorText(node.right, anchorKindOfAnchor(node.right, nodes))})`,
           tier: node.tier,
           seq,
         })
         setPulseSeq(seq)
       } else {
-        events.push({ kind: 'append', anchor: anchorText(node.left, anchorKind(node)), seq })
+        events.push({ kind: 'append', anchor: anchorText(node.left, node.anchorKind), seq })
       }
     }
     if (events.length === 0) return
@@ -669,7 +659,7 @@ export function ContextDecayPanel({ useProjection, sessionId, t }) {
           <span title={t('tip.timeline')}>{t('panel.timeline')}</span>
           <span className="dcd-hint" title={t('tip.foldable')}>
             {currentTurn === null ? '' : t('panel.turn', { turn: currentTurn })}
-            {foldableEndAnchor === null ? '' : ` · ${t('panel.foldable', { anchor: anchorText(foldableEndAnchor, foldableEndNode === null ? 'O' : anchorKind(foldableEndNode)) })}`}
+            {foldableEndAnchor === null ? '' : ` · ${t('panel.foldable', { anchor: anchorText(foldableEndAnchor, foldableEndNode?.anchorKind ?? null) })}`}
           </span>
         </div>
         {decay === undefined
@@ -690,7 +680,7 @@ export function ContextDecayPanel({ useProjection, sessionId, t }) {
                     pulsing={pulseSeq === node.seq}
                     entering={recentIndex.has(node.seq)}
                     enteringDelay={recentIndex.get(node.seq) ?? 0}
-                    rightKind={node.block && node.right !== null ? anchorKindOfAnchor(node.right, nodes) : 'R'}
+                    rightKind={node.block && node.right !== null ? anchorKindOfAnchor(node.right, nodes) : null}
                   />
                 ))}
                 {ghostNodes.map(node => (
@@ -703,7 +693,7 @@ export function ContextDecayPanel({ useProjection, sessionId, t }) {
                     t={t}
                     onSelect={openDetail}
                     ghost
-                    rightKind={node.block && node.right !== null ? anchorKindOfAnchor(node.right, nodes) : 'R'}
+                    rightKind={node.block && node.right !== null ? anchorKindOfAnchor(node.right, nodes) : null}
                   />
                 ))}
                 {extraGhostCount > 0 && <div className="dcd-ghost-more">+{extraGhostCount}</div>}
@@ -734,7 +724,7 @@ export function ContextDecayPanel({ useProjection, sessionId, t }) {
             onClick={event => event.stopPropagation()}
           >
             <div className="dcd-modal-head">
-              <span className="dcd-modal-anchor">{anchorText(detail.anchor, detail.kind ?? (detail.role === 'tool' ? 'R' : 'O'))}{detail.block === true ? t('panel.summaryAnchor') : ''}</span>
+              <span className="dcd-modal-anchor">{anchorText(detail.anchor, detail.kind ?? null)}</span>
               <span className={`dcd-role dcd-role--${roleKey(detail.role)}`}>{t(`role.${roleKey(detail.role)}`)}</span>
               <span className="dcd-hint">{t('panel.content.title')}</span>
               <button type="button" className="dcd-modal-close" title={t('panel.content.close')} aria-label={t('panel.content.close')} onClick={closeDetail}>×</button>

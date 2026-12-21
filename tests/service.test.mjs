@@ -60,9 +60,9 @@ test('the registry prices the anchors it renders and prices nothing when dispose
   const registry = new DecorationRegistry(foldSession)
   assert.equal(registry.overhead(session), 0)
   const dispose = registry.register({ id: 'anchors', version: '1', decorate: () => [] })
-  // three anchored messages × `⟦O#a8c5⟧ ` (4 tokens) = 12
-  // 中文：三条带锚点消息 × `⟦O#a8c5⟧ `（4 token）= 12
-  assert.equal(registry.overhead(session), 12)
+  // two turn-first messages × `⟦F#a8c5⟧ ` (4 tokens) = 8
+  // 中文：两条回合首条消息 × `⟦F#a8c5⟧ `（4 token）= 8
+  assert.equal(registry.overhead(session), 8)
   dispose()
   assert.equal(registry.overhead(session), 0)
 })

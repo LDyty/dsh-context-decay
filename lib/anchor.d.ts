@@ -1,34 +1,34 @@
 /**
  * Anchor presentation, parsing, and the deterministic anchor pool.
  *
- * The model sees `⟦O#a8c5⟧` on selectable messages (user messages, assistant
- * messages, summary blocks) and `⟦R#a8c5⟧` on tool results and right-boundary
- * markers. The `O`/`R` kind is presentation: only the four-character handle
- * addresses a message. Anchors are presentation, not content. The pool is
- * deterministic for a session: a SHA-256 stream seeded by the durable session
- * id generates candidates, while recycled anchors are reused before new ones
- * are taken. This keeps replay and projection checkpoints stable without
- * writing anchors into the session log.
+ * The model sees `⟦S#a8c5⟧` on summary blocks and `⟦F#a8c5⟧` on each turn's
+ * first selectable message. Other messages retain internal handles for stable
+ * replay but do not display them. The kind is presentation: only the
+ * four-character handle addresses a message. Anchors are presentation, not
+ * content. The pool is deterministic for a session: a SHA-256 stream seeded by
+ * the durable session id generates candidates, while recycled anchors are
+ * reused before new ones are taken. This keeps replay and projection
+ * checkpoints stable without writing anchors into the session log.
  *
  * 中文：锚点展示、解析与确定性锚点池。
- * 模型看到 `⟦O#a8c5⟧`（可作起点的 user 消息、assistant 消息、摘要块）和
- * `⟦R#a8c5⟧`（tool 结果、右边界标记）。O/R 只是展示类型，仍由 4 位句柄定位消息。
+ * 模型看到摘要块前的 `⟦S#a8c5⟧` 和每回合首条可选消息前的 `⟦F#a8c5⟧`。
+ * 其他消息保留内部句柄以稳定重放，但不展示。类型只是展示，仍由 4 位句柄定位消息。
  * 锚点只是展示，不属于内容。锚点池按会话确定性生成：以持久 session id 为种子的
  * SHA-256 流产生候选，被压缩释放的锚点优先复用，不够时再扩池。这样重放和
  * projection checkpoint 都不需要把锚点写进 session 日志。
  */
 /**
- * Presentation kind of one model-visible anchor: `O` is selectable as a
- * compression start, `R` is not (tool results and right-boundary markers).
- * 中文：模型可见锚点的展示类型：`O` 可作压缩起点，`R` 不可（tool 结果和右边界标记）。
+ * Model-visible anchor kind: `S` marks a summary block's left anchor and `F`
+ * marks the first selectable message of a turn.
+ * 中文：模型可见锚点的展示类型：`S` 标摘要块左锚点，`F` 标回合首条可选消息。
  */
-export type AnchorKind = 'O' | 'R';
+export type AnchorKind = 'S' | 'F';
 /**
- * Visible label placed after a summary block's anchor so the model can
- * distinguish summary anchors from ordinary O anchors.
- * 中文：放在摘要块锚点后的可见标记，让模型区分摘要锚点与普通 O 锚点。
+ * Legacy visible label stored on old summary blocks. New summaries use the S#
+ * anchor type instead; rendering strips this marker from old summaries.
+ * 中文：旧摘要正文里遗留的可见标记。新摘要改用 S# 锚点类型，渲染时从旧摘要中剥离。
  */
-export declare const SUMMARY_ANCHOR_MARKER = "\u3010\u6458\u8981\u951A\u70B9\u3011";
+export declare const LEGACY_SUMMARY_ANCHOR_MARKER = "\u3010\u6458\u8981\u951A\u70B9\u3011";
 /**
  * Initial number of pre-generated anchors; refill target after low water.
  * 中文：初始预生成锚点数量；低水位后的扩池目标。
@@ -53,12 +53,12 @@ export declare const DEFAULT_ANCHOR_SEED = "dsh-context-decay/default-anchor-see
  * Format one model-visible anchor.
  *
  * @param anchor - four-character handle.
- * @param kind - `O` for a selectable message, `R` for a non-selectable marker.
+ * @param kind - `S` for a summary block, `F` for a turn's first message.
  * 中文：格式化一个模型可见锚点。
  * @param anchor - 4 位句柄。
- * @param kind - `O` 表示可选择的消息，`R` 表示不可选择的标记。
+ * @param kind - `S` 表示摘要块，`F` 表示回合首条消息。
  */
-export declare function formatAnchor(anchor: string, kind?: AnchorKind): string;
+export declare function formatAnchor(anchor: string, kind: AnchorKind): string;
 /**
  * Read the first anchor from a text, or null when it has none.
  * 中文：从文本中读取第一个锚点；没有则返回 null。
@@ -67,15 +67,14 @@ export declare function parseAnchor(text: string): string | null;
 /**
  * Parse one tool `from`/`to` argument into an anchor handle.
  *
- * Accepts the visible forms (`⟦O#a8c5⟧`, `⟦R#a8c5⟧`, legacy `⟦#a8c5⟧`), the
- * bare forms (`O#a8c5`, `R#a8c5`, legacy `#a8c5`), or the raw four-character
- * handle (`a8c5`). The kind prefix is presentation and does not change which
- * message the handle addresses. Returns null for anything else.
+ * Accepts the visible forms (`⟦S#a8c5⟧`, `⟦F#a8c5⟧`, legacy `⟦O#a8c5⟧`,
+ * `⟦R#a8c5⟧`, `⟦#a8c5⟧`), their bare forms, or the raw four-character handle
+ * (`a8c5`). The kind prefix is presentation and does not change which message
+ * the handle addresses. Returns null for anything else.
  *
  * 中文：把一个工具 `from`/`to` 参数解析成锚点句柄。
- * 接受可见形式（`⟦O#a8c5⟧`、`⟦R#a8c5⟧`、旧式 `⟦#a8c5⟧`）、裸形式
- * （`O#a8c5`、`R#a8c5`、旧式 `#a8c5`）或裸 4 位句柄（`a8c5`）。
- * O/R 前缀只是展示类型，不改变句柄指向的消息。其他值返回 null。
+ * 接受可见形式（`⟦S#a8c5⟧`、`⟦F#a8c5⟧`、旧式 `⟦O#a8c5⟧`/`⟦R#a8c5⟧`/`⟦#a8c5⟧`）、
+ * 裸形式或裸 4 位句柄（`a8c5`）。类型前缀只是展示，不改变句柄指向的消息。
  */
 export declare function parseAnchorArgument(value: unknown): string | null;
 /**

@@ -125,26 +125,27 @@ test('re-compressing the summary block increments the tier', async () => {
   assert.equal(state.nodes.find(node => node.block).tier, 2)
 })
 
-test('summaries lose anchor text and keep the requested topic', async () => {
+test('summaries drop legacy markers and anchor text while keeping the requested topic', async () => {
   const session = longConversation(2)
   const harnessed = harness(session)
   const anchors = anchorsOf(session)
   const result = await harnessed.call('compress', {
     from: anchors[0],
-    summary: `【摘要锚点】\nSee ${formatAnchor(anchors.at(-1))} and [#3] for details; the first exchange is summarized here anyway.`,
+    summary: `【摘要锚点】\nSee ${formatAnchor(anchors.at(-1), 'F')} and [#3] for details; the first exchange is summarized here anyway.`,
     topic: 'history',
   })
   assert.equal(result.成功, true)
   const texts = render(session)
-  assert.match(texts[0], /^⟦O#[a-z0-9]{4}⟧【摘要锚点】\nSee /)
-  assert.equal(texts[0].match(/【摘要锚点】/g)?.length, 1)
-  assert.doesNotMatch(texts[0], new RegExp(formatAnchor(anchors.at(-1))))
+  assert.match(texts[0], /^⟦S#[a-z0-9]{4}⟧ See /)
+  assert.doesNotMatch(texts[0], /【摘要锚点】/)
+  assert.doesNotMatch(texts[0], new RegExp(formatAnchor(anchors.at(-1), 'F')))
   assert.match(texts[0], /\[#3\]/)
   const replacement = session.snapshotEvents()
     .find(event => event.type === 'user/message' && event.surfaceOp?.op === 'replace')
   assert.ok(replacement !== undefined)
   const storedText = replacement.data.content.map(block => block.text ?? '').join('')
-  assert.match(storedText, /^【摘要锚点】\nSee /)
+  assert.match(storedText, /^See /)
+  assert.doesNotMatch(storedText, /【摘要锚点】/)
   const state = foldSession(session)
   assert.equal(state.nodes.find(node => node.block).topic, 'history')
 })
@@ -197,15 +198,15 @@ test('compress rejects a from anchor that splits an assistant tool-call group', 
   const before = session.snapshotEvents().length
   await assert.rejects(
     harnessed.call('compress', {
-      from: formatAnchor(anchors[1], 'R'),
+      from: anchors[1],
       summary: 'The file was read and reported hello in the first exchange.',
     }),
     (error) => {
-      assert.match(error.message, new RegExp(formatAnchor(anchors[1], 'R')))
+      assert.match(error.message, new RegExp(`#${anchors[1]}`))
       assert.match(error.message, /tool 结果锚点/)
       assert.match(error.message, /前一个可作起点的锚点/)
-      assert.match(error.message, new RegExp(formatAnchor(anchors[0], 'O')))
-      assert.doesNotMatch(error.message, new RegExp(formatAnchor(anchors[2], 'O')))
+      assert.match(error.message, new RegExp(formatAnchor(anchors[0], 'F')))
+      assert.doesNotMatch(error.message, new RegExp(formatAnchor(anchors[2], 'F')))
       assert.ok(error.message.length < 200, `error should stay short: ${error.message}`)
       return true
     },
@@ -254,7 +255,7 @@ test('compress rejects a later from anchor before any summary exists', async () 
     }),
     (error) => {
       assert.match(error.message, /from只能选择/)
-      assert.match(error.message, new RegExp(formatAnchor(anchors[0], 'O')))
+      assert.match(error.message, new RegExp(formatAnchor(anchors[0], 'F')))
       assert.doesNotMatch(error.message, /摘要锚点/)
       return true
     },
@@ -294,8 +295,8 @@ test('summary stack accepts summary anchors and the start after the last summary
       summary: 'A later anchor that is not part of the summary stack.',
     }),
     (error) => {
-      assert.match(error.message, /摘要锚点/)
-      assert.match(error.message, new RegExp(formatAnchor(nextAnchor, 'O')))
+      assert.match(error.message, /S#锚点/)
+      assert.match(error.message, new RegExp(formatAnchor(nextAnchor, 'F')))
       return true
     },
   )
@@ -357,7 +358,7 @@ test('a failed compression at turn start can be retried in the same turn', async
   )
   // Simulate the host appending the failed call's result and the retry call.
   // 中文：模拟宿主追加失败调用的结果，以及重试的 assistant 调用。
-  session.toolResult('call-compress', 'compress：from 必须是类似 ⟦O#a8c5⟧ 的锚点')
+  session.toolResult('call-compress', 'compress：from 必须是类似 ⟦S#a8c5⟧ 或 ⟦F#a8c5⟧ 的允许起点锚点')
   session.assistant({ toolCalls: [{ id: 'call-compress-retry', name: 'compress' }] })
   const result = await harnessed.call('compress', {
     from: anchors[0],
@@ -372,7 +373,7 @@ test('a non-compress tool result after a failure still rejects the retry', async
   const anchors = anchorsOf(session)
   const harnessed = harness(session)
   await assert.rejects(harnessed.call('compress', {}), /from 必须是/)
-  session.toolResult('call-compress', 'compress：from 必须是类似 ⟦O#a8c5⟧ 的锚点')
+  session.toolResult('call-compress', 'compress：from 必须是类似 ⟦S#a8c5⟧ 或 ⟦F#a8c5⟧ 的允许起点锚点')
   session.assistant({ toolCalls: [{ id: 'call-other', name: 'query' }] })
   session.toolResult('call-other', 'query output from the current turn')
   session.assistant({ toolCalls: [{ id: 'call-compress-retry', name: 'compress' }] })

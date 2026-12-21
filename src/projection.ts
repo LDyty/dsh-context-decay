@@ -18,15 +18,16 @@
  */
 
 import { carrierStartIndex, compressibleEndIndex } from './blocks.js'
-import { createState, foldEvent } from './state.js'
+import { createState, foldEvent, turnFirstAnchorSeqs, visibleAnchorKindOf } from './state.js'
 import type { DecayState, NodeRecord } from './state.js'
+import type { AnchorKind } from './anchor.js'
 import type { SessionEventLike } from './types.js'
 
 /**
  * Bump when the fold semantics or the wire fields change.
  * 中文：fold 语义或 wire 字段变化时递增。
  */
-export const DECAY_PROJECTION_VERSION = 7
+export const DECAY_PROJECTION_VERSION = 8
 
 /**
  * Host-side pressure snapshot shown beside the model-facing reminder.
@@ -106,6 +107,7 @@ export interface ContextDecayNodeView {
   readonly createdAtTurn: number | null
   readonly appended: boolean
   readonly summaryChars: number
+  readonly anchorKind: AnchorKind | null
 }
 
 /**
@@ -244,6 +246,7 @@ function parseView(value: unknown): ContextDecayView {
  * 中文：把一份重放状态和宿主运行时快照构造成客户端视图。
  */
 function viewOf(state: DecayState, runtime: PanelRuntime): ContextDecayView {
+  const firstSeqs = turnFirstAnchorSeqs(state)
   const nodes = state.nodes
     .filter((node): node is NodeRecord & { left: string } => node.left !== null)
     .map(node => ({
@@ -258,6 +261,7 @@ function viewOf(state: DecayState, runtime: PanelRuntime): ContextDecayView {
       createdAtTurn: node.createdAtTurn,
       appended: node.appended,
       summaryChars: node.summaryChars,
+      anchorKind: visibleAnchorKindOf(node, firstSeqs),
     }))
   const carrierStart = carrierStartIndex(state)
   const compressibleEnd = compressibleEndIndex(state)

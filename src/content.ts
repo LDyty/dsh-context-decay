@@ -18,6 +18,7 @@
  */
 
 import { observedMessageOf } from './state.js'
+import { stripLeadingSummaryMarker } from './render.js'
 import type {
   HostConnectionLike,
   HostFetchRouteLike,
@@ -71,12 +72,14 @@ export function nodeTextOf(
   message: MessageLike,
   maxChars: number = CONTENT_MAX_CHARS,
 ): { readonly text: string; readonly truncated: boolean } {
+  const summary = message.source?.['kind'] === 'context-decay' && message.source?.['form'] === 'summary'
   const textBlocks: string[] = []
   const reasoningBlocks: string[] = []
   const calls: string[] = []
   for (const block of message.content) {
     if (block.type === 'text' && typeof block.text === 'string' && block.text.length > 0) {
-      textBlocks.push(block.text)
+      const text = summary ? stripLeadingSummaryMarker(block.text) : block.text
+      if (text.length > 0) textBlocks.push(text)
       continue
     }
     if (block.type === 'reasoning' && typeof block.text === 'string' && block.text.length > 0) {

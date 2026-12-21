@@ -32,7 +32,7 @@ import {
 import type { CompressionStarts, ResolvedSpan } from './blocks.js'
 import { estimateMiss } from './pricing.js'
 import type { MissEstimate } from './pricing.js'
-import { parseAnchorArgument, stripAnchors, SUMMARY_ANCHOR_MARKER } from './anchor.js'
+import { parseAnchorArgument, stripAnchors } from './anchor.js'
 import { stripLeadingSummaryMarker } from './render.js'
 import { compressionStartHint } from './prompt.js'
 import type { ResolvedConfig } from './config.js'
@@ -126,17 +126,17 @@ function compressTool(deps: ToolDeps): ToolDefinitionLike {
   const retries = new WeakMap<object, CompressRetry>()
   return {
     name: 'compress',
-    description: '压缩从 from 锚点到当前轮开始之前的所有历史，生成一个高保真、自包含的摘要。',
+    description: '压缩从 from 锚点到最新回合首个消息锚点（F#）之前的所有历史，生成一份可接手的摘要。',
     parameters: {
       type: 'object',
       properties: {
         from: {
           type: 'string',
-          description: '必须选一个 “O#” 前缀的锚点，例如 “⟦O#a8c5⟧”；也接受 “O#a8c5” 或 “a8c5”。不接受 “R#” 前缀的锚点。',
+          description: '必须是允许作起点的锚点（S# 或 F#）；例如 “⟦S#a8c5⟧”；也接受 “S#a8c5” 或 “a8c5”。具体可选范围以运行时提醒为准。',
         },
         summary: {
           type: 'string',
-          description: '替换被压缩历史的、唯一保留的自包含摘要。这是 JSON 字符串：优先使用单引号或中文引号；需要双引号时进行转义。',
+          description: '替换被压缩历史的摘要。这是 JSON 字符串：优先使用单引号或中文引号；需要双引号时进行转义。',
         },
         topic: {
           type: 'string',
@@ -380,7 +380,7 @@ function parseRequest(record: Record<string, unknown>, config: ResolvedConfig): 
   const topic = record['topic']
   if (from === null) {
     throw new DecayError(
-      'compress：from 必须是类似 “⟦O#a8c5⟧” 的锚点（也接受 “O#a8c5” 或 “a8c5”）',
+      'compress：from 必须是类似 “⟦S#a8c5⟧” 或 “⟦F#a8c5⟧” 的允许起点锚点（也接受去掉括号或类型前缀的写法）',
     )
   }
   if (typeof summary !== 'string') {
@@ -394,8 +394,7 @@ function parseRequest(record: Record<string, unknown>, config: ResolvedConfig): 
   const stripped = stripLeadingSummaryMarker(stripAnchors(summary))
   if (stripped.length < config.minSummaryChars) {
     throw new DecayError(
-      `compress：summary 至少要有 ${config.minSummaryChars} 个字符`
-      + `（当前 ${stripped.length}）；摘要是被压缩内容唯一剩下的记录`,
+      `compress：summary 至少要有 ${config.minSummaryChars} 个字符（当前 ${stripped.length}）`,
     )
   }
   if (stripped.length > config.maxSummaryChars) {
@@ -424,7 +423,7 @@ function applyCompression(
   const first = span.shadowed[0]
   const last = span.shadowed[span.shadowed.length - 1]
   if (first === undefined || last === undefined) throw new DecayError('compress：解析出的 span 为空')
-  const storedSummary = `${SUMMARY_ANCHOR_MARKER}\n${request.summary}`
+  const storedSummary = request.summary
   const shadowedSeqs = span.shadowed.map(node => node.seq)
   const tier = blockTierOf(span.shadowed)
   const context = session.requestContext?.()
