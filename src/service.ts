@@ -155,7 +155,7 @@ export class DecorationRegistry {
       const decorations = decorator.decorate(session, messages)
       if (decorations.length !== messages.length) {
         throw new Error(
-          `context-decay：decorator "${decorator.id}" 返回 ${decorations.length} 个装饰，`
+          `context-forgetting：decorator "${decorator.id}" 返回 ${decorations.length} 个装饰，`
           + `但消息数是 ${messages.length}`,
         )
       }

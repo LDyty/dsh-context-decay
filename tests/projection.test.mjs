@@ -98,7 +98,7 @@ test('the projection merges the host pressure, reminder, and request snapshot', 
   let state = projection.init({ id: 'session-test' })
   for (const event of session.snapshotEvents()) state = projection.apply(state, event)
   const view = projection.wire.view(state)
-  assert.equal(view.v, 8)
+  assert.equal(view.v, 9)
   assert.deepEqual(view.pressure, runtime.pressure)
   assert.deepEqual(view.reminder, runtime.reminder)
   assert.deepEqual(view.request, runtime.request)

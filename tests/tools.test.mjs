@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FakeSession, fakePluginContext, foldSession, longConversation } from './helpers.mjs'
+import { FakeSession, fakePluginContext, foldSession, longConversation, memoryStackedSession } from './helpers.mjs'
 import { StateCache, observedMessageOf } from '../lib/state.js'
 import { resolveConfig } from '../lib/config.js'
 import { registerTools } from '../lib/tools.js'
 import { formatAnchor } from '../lib/anchor.js'
+import { allowedCompressionStarts, memoryStackMergeRequired, summaryStackStats } from '../lib/blocks.js'
 import { anchorDecorations, applyDecoration } from '../lib/render.js'
 
 function harness(session, overrides = {}) {
   const ctx = fakePluginContext()
   const cache = new StateCache()
-  const config = resolveConfig({ minSummaryChars: 20, maxSummaryChars: 10_000, ...overrides })
+  const config = resolveConfig({ minMemoryChars: 20, maxMemoryChars: 10_000, ...overrides })
   registerTools(ctx, {
     config,
     stateOf: subject => cache.stateOf(subject),
@@ -48,28 +49,28 @@ test('compress accepts a bare anchor and keeps drop unregistered', async () => {
   const harnessed = harness(session)
   assert.equal(harnessed.tools.drop, undefined)
   const anchors = anchorsOf(session)
-  const compressed = await harnessed.call('compress', {
+  const compressed = await harnessed.call('forget', {
     from: `#${anchors[0]}`,
-    summary: 'The first exchange was summarized with a bare anchor argument.',
+    'distilled-memory': 'The first exchange was summarized with a bare anchor argument.',
   })
   assert.equal(compressed.成功, true)
-  assert.equal(compressed.压缩.起点锚点, anchors[0])
-  assert.equal(compressed.压缩.终点锚点, anchors.at(-1))
+  assert.equal(compressed.遗忘.起点锚点, anchors[0])
+  assert.equal(compressed.遗忘.终点锚点, anchors.at(-1))
 })
 
 test('compress folds from the requested anchor to the safe end and reports one pair', async () => {
   const session = longConversation(2)
   const harnessed = harness(session)
   const anchors = anchorsOf(session)
-  const result = await harnessed.call('compress', {
+  const result = await harnessed.call('forget', {
     from: anchors[0],
-    summary: 'The first exchange asked about the context and was answered.',
+    'distilled-memory': 'The first exchange asked about the context and was answered.',
     topic: 'setup',
   })
   assert.equal(result.成功, true)
-  assert.equal(result.压缩.起点锚点, anchors[0])
-  assert.equal(result.压缩.终点锚点, anchors.at(-1))
-  assert.equal(result.压缩.tier, undefined)
+  assert.equal(result.遗忘.起点锚点, anchors[0])
+  assert.equal(result.遗忘.终点锚点, anchors.at(-1))
+  assert.equal(result.遗忘.tier, undefined)
   assert.ok(result.估算.首次请求miss > 0)
 
   const state = foldSession(session)
@@ -110,16 +111,16 @@ test('re-compressing the summary block increments the tier', async () => {
   const session = longConversation(2)
   const harnessed = harness(session)
   const anchors = anchorsOf(session)
-  await harnessed.call('compress', {
+  await harnessed.call('forget', {
     from: anchors[0],
-    summary: 'First summary of the oldest exchange with enough detail.',
+    'distilled-memory': 'First summary of the oldest exchange with enough detail.',
   })
   const block = foldSession(session).nodes.find(node => node.block)
-  const second = await harnessed.call('compress', {
+  const second = await harnessed.call('forget', {
     from: block.left,
-    summary: 'Shorter second summary of the same exchange.',
+    'distilled-memory': 'Shorter second summary of the same exchange.',
   })
-  assert.equal(second.压缩.tier, undefined)
+  assert.equal(second.遗忘.tier, undefined)
   const state = foldSession(session)
   assert.equal(state.nodes.filter(node => node.block).length, 1)
   assert.equal(state.nodes.find(node => node.block).tier, 2)
@@ -129,9 +130,9 @@ test('summaries drop legacy markers and anchor text while keeping the requested 
   const session = longConversation(2)
   const harnessed = harness(session)
   const anchors = anchorsOf(session)
-  const result = await harnessed.call('compress', {
+  const result = await harnessed.call('forget', {
     from: anchors[0],
-    summary: `【摘要锚点】\nSee ${formatAnchor(anchors.at(-1), 'F')} and [#3] for details; the first exchange is summarized here anyway.`,
+    'distilled-memory': `【摘要锚点】\nSee ${formatAnchor(anchors.at(-1), 'F')} and [#3] for details; the first exchange is summarized here anyway.`,
     topic: 'history',
   })
   assert.equal(result.成功, true)
@@ -155,19 +156,19 @@ test('compress rejects unknown or missing anchors and the removed spans/to shape
   const harnessed = harness(session)
   const anchors = anchorsOf(session)
   await assert.rejects(
-    harnessed.call('compress', { from: 'zzzz', summary: 'x'.repeat(40) }),
+    harnessed.call('forget', { from: 'zzzz', 'distilled-memory': 'x'.repeat(40) }),
     /找不到锚点/,
   )
   await assert.rejects(
-    harnessed.call('compress', { from: anchors[0], to: anchors[2], summary: 'x'.repeat(40) }),
+    harnessed.call('forget', { from: anchors[0], to: anchors[2], 'distilled-memory': 'x'.repeat(40) }),
     /只接受 from/,
   )
   await assert.rejects(
-    harnessed.call('compress', { spans: [{ from: anchors[0], summary: 'x'.repeat(40) }] }),
+    harnessed.call('forget', { spans: [{ from: anchors[0], 'distilled-memory': 'x'.repeat(40) }] }),
     /只接受 from/,
   )
   await assert.rejects(
-    harnessed.call('compress', { summary: 'x'.repeat(40) }),
+    harnessed.call('forget', { 'distilled-memory': 'x'.repeat(40) }),
     /from 必须是/,
   )
 })
@@ -178,8 +179,8 @@ test('compress rejects a from anchor inside the protected current turn', async (
   const harnessed = harness(session)
   const current = anchorsOf(session).at(-1)
   await assert.rejects(
-    harnessed.call('compress', { from: current, summary: 'x'.repeat(40) }),
-    /当前轮开始前没有可压缩历史/,
+    harnessed.call('forget', { from: current, 'distilled-memory': 'x'.repeat(40) }),
+    /当前轮开始前没有可遗忘历史/,
   )
 })
 
@@ -197,9 +198,9 @@ test('compress rejects a from anchor that splits an assistant tool-call group', 
   const anchors = anchorsOf(session)
   const before = session.snapshotEvents().length
   await assert.rejects(
-    harnessed.call('compress', {
+    harnessed.call('forget', {
       from: anchors[1],
-      summary: 'The file was read and reported hello in the first exchange.',
+      'distilled-memory': 'The file was read and reported hello in the first exchange.',
     }),
     (error) => {
       assert.match(error.message, new RegExp(`#${anchors[1]}`))
@@ -228,13 +229,13 @@ test('compress stops before an unanchored current-turn prefix', async () => {
 
   const harnessed = harness(session)
   const anchors = anchorsOf(session)
-  const result = await harnessed.call('compress', {
+  const result = await harnessed.call('forget', {
     from: anchors[0],
-    summary: 'The previous exchange was summarized before the protected current turn.',
+    'distilled-memory': 'The previous exchange was summarized before the protected current turn.',
   })
   assert.equal(result.成功, true)
-  assert.equal(result.压缩.终点锚点, anchors[2])
-  assert.equal(result.压缩.压缩消息数, 2)
+  assert.equal(result.遗忘.终点锚点, anchors[2])
+  assert.equal(result.遗忘.遗忘消息数, 2)
 
   const state = foldSession(session)
   const block = state.nodes.find(node => node.block)
@@ -249,9 +250,9 @@ test('compress rejects a later from anchor before any summary exists', async () 
   const anchors = anchorsOf(session)
   const harnessed = harness(session)
   await assert.rejects(
-    harnessed.call('compress', {
+    harnessed.call('forget', {
       from: anchors[2],
-      summary: 'A suffix compression that starts at a later anchor.',
+      'distilled-memory': 'A suffix compression that starts at a later anchor.',
     }),
     (error) => {
       assert.match(error.message, /from只能选择/)
@@ -267,9 +268,9 @@ test('summary stack accepts summary anchors and the start after the last summary
   const session = longConversation(2)
   const anchors = anchorsOf(session)
   const harnessed = harness(session)
-  await harnessed.call('compress', {
+  await harnessed.call('forget', {
     from: anchors[0],
-    summary: 'First summary at the base of the stack.',
+    'distilled-memory': 'First summary at the base of the stack.',
   })
   session.toolResult('call-compress', 'compressed')
   session.assistant({ text: 'after the first compression' })
@@ -277,7 +278,7 @@ test('summary stack accepts summary anchors and the start after the last summary
   session.turnStart()
   session.stepStart()
   session.user('second question')
-  session.assistant({ toolCalls: [{ id: 'call-compress-2', name: 'compress' }] })
+  session.assistant({ toolCalls: [{ id: 'call-compress-2', name: 'forget' }] })
 
   const beforeSecond = foldSession(session)
   const firstBlock = beforeSecond.nodes.find(node => node.block)
@@ -290,9 +291,9 @@ test('summary stack accepts summary anchors and the start after the last summary
     .find(node => node.left !== null && node.left !== nextAnchor && node.role === 'assistant')
   assert.ok(later !== undefined && later.left !== null)
   await assert.rejects(
-    harnessed.call('compress', {
+    harnessed.call('forget', {
       from: later.left,
-      summary: 'A later anchor that is not part of the summary stack.',
+      'distilled-memory': 'A later anchor that is not part of the summary stack.',
     }),
     (error) => {
       assert.match(error.message, /S#锚点/)
@@ -300,12 +301,12 @@ test('summary stack accepts summary anchors and the start after the last summary
       return true
     },
   )
-  session.toolResult('call-compress-2', 'compress error')
-  session.assistant({ toolCalls: [{ id: 'call-compress-3', name: 'compress' }] })
+  session.toolResult('call-compress-2', 'forget error')
+  session.assistant({ toolCalls: [{ id: 'call-compress-3', name: 'forget' }] })
 
-  const second = await harnessed.call('compress', {
+  const second = await harnessed.call('forget', {
     from: nextAnchor,
-    summary: 'Second summary pushed after the first one.',
+    'distilled-memory': 'Second summary pushed after the first one.',
   })
   assert.equal(second.成功, true)
   const afterSecond = foldSession(session)
@@ -320,10 +321,10 @@ test('summary stack accepts summary anchors and the start after the last summary
   session.turnStart()
   session.stepStart()
   session.user('third question')
-  session.assistant({ toolCalls: [{ id: 'call-compress-4', name: 'compress' }] })
-  const third = await harnessed.call('compress', {
+  session.assistant({ toolCalls: [{ id: 'call-compress-4', name: 'forget' }] })
+  const third = await harnessed.call('forget', {
     from: firstBlock.left,
-    summary: 'Re-merged the stack from the oldest summary anchor.',
+    'distilled-memory': 'Re-merged the stack from the oldest summary anchor.',
   })
   assert.equal(third.成功, true)
   const merged = foldSession(session).nodes.filter(node => node.block)
@@ -336,14 +337,14 @@ test('compression only starts a new turn', async () => {
   const session = longConversation(1)
   const anchors = anchorsOf(session)
   session.toolResult('call-compress', 'tool output from the current turn')
-  session.assistant({ toolCalls: [{ id: 'call-compress-2', name: 'compress' }] })
+  session.assistant({ toolCalls: [{ id: 'call-compress-2', name: 'forget' }] })
   const harnessed = harness(session)
   await assert.rejects(
-    harnessed.call('compress', {
+    harnessed.call('forget', {
       from: anchors[0],
-      summary: 'A compression attempted after work has already happened in this turn.',
+      'distilled-memory': 'A compression attempted after work has already happened in this turn.',
     }),
-    /压缩只在每个新回合开始时进行/,
+    /遗忘只在每个新回合开始时进行/,
   )
   assert.equal(session.snapshotEvents().filter(event => event.type === 'compaction/summary').length, 0)
 })
@@ -353,16 +354,16 @@ test('a failed compression at turn start can be retried in the same turn', async
   const anchors = anchorsOf(session)
   const harnessed = harness(session)
   await assert.rejects(
-    harnessed.call('compress', {}),
+    harnessed.call('forget', {}),
     /from 必须是/,
   )
   // Simulate the host appending the failed call's result and the retry call.
   // 中文：模拟宿主追加失败调用的结果，以及重试的 assistant 调用。
-  session.toolResult('call-compress', 'compress：from 必须是类似 ⟦S#a8c5⟧ 或 ⟦F#a8c5⟧ 的允许起点锚点')
-  session.assistant({ toolCalls: [{ id: 'call-compress-retry', name: 'compress' }] })
-  const result = await harnessed.call('compress', {
+  session.toolResult('call-compress', 'forget：from 必须是类似 ⟦S#a8c5⟧ 或 ⟦F#a8c5⟧ 的允许起点锚点')
+  session.assistant({ toolCalls: [{ id: 'call-compress-retry', name: 'forget' }] })
+  const result = await harnessed.call('forget', {
     from: anchors[0],
-    summary: 'The corrected compression retried at the turn start.',
+    'distilled-memory': 'The corrected compression retried at the turn start.',
   })
   assert.equal(result.成功, true)
   assert.equal(session.snapshotEvents().filter(event => event.type === 'compaction/summary').length, 1)
@@ -372,17 +373,17 @@ test('a non-compress tool result after a failure still rejects the retry', async
   const session = longConversation(1)
   const anchors = anchorsOf(session)
   const harnessed = harness(session)
-  await assert.rejects(harnessed.call('compress', {}), /from 必须是/)
-  session.toolResult('call-compress', 'compress：from 必须是类似 ⟦S#a8c5⟧ 或 ⟦F#a8c5⟧ 的允许起点锚点')
+  await assert.rejects(harnessed.call('forget', {}), /from 必须是/)
+  session.toolResult('call-compress', 'forget：from 必须是类似 ⟦S#a8c5⟧ 或 ⟦F#a8c5⟧ 的允许起点锚点')
   session.assistant({ toolCalls: [{ id: 'call-other', name: 'query' }] })
   session.toolResult('call-other', 'query output from the current turn')
-  session.assistant({ toolCalls: [{ id: 'call-compress-retry', name: 'compress' }] })
+  session.assistant({ toolCalls: [{ id: 'call-compress-retry', name: 'forget' }] })
   await assert.rejects(
-    harnessed.call('compress', {
+    harnessed.call('forget', {
       from: anchors[0],
-      summary: 'A retry after unrelated work must remain blocked.',
+      'distilled-memory': 'A retry after unrelated work must remain blocked.',
     }),
-    /压缩只在每个新回合开始时进行/,
+    /遗忘只在每个新回合开始时进行/,
   )
   assert.equal(session.snapshotEvents().filter(event => event.type === 'compaction/summary').length, 0)
 })
@@ -391,9 +392,9 @@ test('the fixed end stops before the protected current turn', async () => {
   const session = longConversation(2)
   const anchors = anchorsOf(session)
   const harnessed = harness(session)
-  const result = await harnessed.call('compress', {
+  const result = await harnessed.call('forget', {
     from: anchors[0],
-    summary: 'The whole consumed history is folded through the safe boundary.',
+    'distilled-memory': 'The whole consumed history is folded through the safe boundary.',
   })
   assert.equal(result.成功, true)
   assert.ok(render(session).some(text => text.includes('current turn question')))
@@ -409,9 +410,9 @@ test('the miss guard rejects a high first-request miss before appending anything
   const eventsBefore = session.snapshotEvents().length
   const harnessed = harness(session, { maxMissTokens: 1 })
   await assert.rejects(
-    harnessed.call('compress', {
+    harnessed.call('forget', {
       from: anchors[0],
-      summary: 'A summary that the miss guard must reject before writing.',
+      'distilled-memory': 'A summary that the miss guard must reject before writing.',
     }),
     /miss guard.*上限 1/s,
   )
@@ -424,9 +425,9 @@ test('the payback guard rejects a fold that needs more requests than allowed', a
   const anchors = anchorsOf(session)
   const harnessed = harness(session, { maxPaybackRequests: 1 })
   await assert.rejects(
-    harnessed.call('compress', {
+    harnessed.call('forget', {
       from: anchors[0],
-      summary: 'x'.repeat(4_000),
+      'distilled-memory': 'x'.repeat(4_000),
     }),
     /payback guard/,
   )
@@ -434,8 +435,10 @@ test('the payback guard rejects a fold that needs more requests than allowed', a
 })
 
 test('configuration rejects unknown keys and invalid values', () => {
-  assert.equal(resolveConfig({}).maxSummaryChars, 10_000)
+  assert.equal(resolveConfig({}).maxMemoryChars, 10_000)
   assert.throws(() => resolveConfig({ nope: true }), /未知配置 key/)
+  assert.throws(() => resolveConfig({ maxSummaryChars: 100 }), /未知配置 key/)
+  assert.throws(() => resolveConfig({ minSummaryChars: 1 }), /未知配置 key/)
   assert.throws(() => resolveConfig({ maxSpansPerCall: 0 }), /未知配置 key/)
   assert.throws(() => resolveConfig({ maxMissTokens: 0 }), /maxMissTokens/)
   assert.throws(() => resolveConfig({ maxPaybackRequests: 'many' }), /maxPaybackRequests/)
@@ -445,4 +448,103 @@ test('configuration rejects unknown keys and invalid values', () => {
   assert.equal(guards.maxMissTokens, null)
   assert.equal(guards.maxPaybackRequests, 12)
   assert.equal(guards.reservedOutputTokens, 1_000)
+})
+
+test('the memory stack uses language-aware tokens and crosses the 15% threshold strictly', () => {
+  const session = memoryStackedSession({ blocks: 4, blockChars: 3_000 })
+  const state = foldSession(session)
+  const stats = summaryStackStats(state)
+  assert.equal(stats.count, 4)
+  assert.equal(stats.tokens, 12_000)
+  assert.equal(stats.firstAnchor, allowedCompressionStarts(state).summaries[0])
+  assert.equal(memoryStackMergeRequired(state, 80_000), false, 'equal to 15% does not force a merge')
+  assert.equal(memoryStackMergeRequired(state, 79_999), true)
+})
+
+test('above 15% only the oldest memory anchor is allowed as from', async () => {
+  const session = memoryStackedSession({ blocks: 4, blockChars: 3_000 })
+  const harnessed = harness(session)
+  const starts = allowedCompressionStarts(foldSession(session))
+  assert.equal(starts.summaries.length, 4)
+  assert.ok(starts.afterLast !== null)
+  const before = session.snapshotEvents().length
+  const longEnough = '旧'.repeat(100)
+  await assert.rejects(
+    harnessed.call('forget', { from: starts.afterLast, 'distilled-memory': longEnough }),
+    (error) => {
+      assert.match(error.message, /from只能选择最早的记忆锚点/)
+      assert.match(error.message, new RegExp(formatAnchor(starts.summaries[0], 'S')))
+      assert.match(error.message, /更老旧的记忆必须收成一份更精炼的记忆，依据重要性决定留下哪些细节、记到多详细。/)
+      return true
+    },
+  )
+  assert.equal(session.snapshotEvents().length, before)
+
+  const fresh = memoryStackedSession({ blocks: 4, blockChars: 3_000 })
+  const freshHarness = harness(fresh)
+  const freshStarts = allowedCompressionStarts(foldSession(fresh))
+  const freshBefore = fresh.snapshotEvents().length
+  await assert.rejects(
+    freshHarness.call('forget', { from: freshStarts.summaries[1], 'distilled-memory': longEnough }),
+    /from只能选择最早的记忆锚点/,
+  )
+  assert.equal(fresh.snapshotEvents().length, freshBefore)
+})
+
+test('a forced merge allows N × 3000 characters, even above the ordinary configured cap', async () => {
+  const session = memoryStackedSession({ blocks: 4, blockChars: 3_000 })
+  const harnessed = harness(session)
+  const starts = allowedCompressionStarts(foldSession(session))
+  const memory = '记'.repeat(11_000)
+  assert.ok(memory.length > harnessed.config.maxMemoryChars)
+  const result = await harnessed.call('forget', {
+    from: starts.summaries[0],
+    'distilled-memory': memory,
+  })
+  assert.equal(result.成功, true)
+  assert.equal(result.遗忘.精炼记忆字符数, 11_000)
+  const after = foldSession(session)
+  const blocks = after.nodes.filter(node => node.block)
+  assert.equal(blocks.length, 1)
+  assert.equal(blocks[0].left, starts.summaries[0])
+  assert.equal(blocks[0].summaryChars, 11_000)
+  assert.equal(blocks[0].summaryTokens, 11_000)
+})
+
+test('a forced merge over N × 3000 reports the limit and changes nothing', async () => {
+  const session = memoryStackedSession({ blocks: 4, blockChars: 3_000 })
+  const harnessed = harness(session)
+  const starts = allowedCompressionStarts(foldSession(session))
+  const before = session.snapshotEvents().length
+  const memory = '记'.repeat(12_001)
+  await assert.rejects(
+    harnessed.call('forget', {
+      from: starts.summaries[0],
+      'distilled-memory': memory,
+    }),
+    (error) => {
+      assert.equal(
+        error.message,
+        'forget：distilled-memory 共 12001 字符，超过本次上限 12000 字符'
+          + '（合并前有 4 个精炼记忆块，4 × 3000 字符）。'
+          + '本次遗忘没有生效，请收束到 12000 字符以内再试。',
+      )
+      return true
+    },
+  )
+  assert.equal(session.snapshotEvents().length, before)
+  assert.equal(foldSession(session).nodes.filter(node => node.block).length, 4)
+})
+
+test('ordinary forgetting still enforces the configured maxMemoryChars', async () => {
+  const session = longConversation(2)
+  const harnessed = harness(session, { maxMemoryChars: 100 })
+  const anchors = anchorsOf(session)
+  await assert.rejects(
+    harnessed.call('forget', {
+      from: anchors[0],
+      'distilled-memory': 'x'.repeat(101),
+    }),
+    /distilled-memory 有 101 个字符；上限是 100/,
+  )
 })

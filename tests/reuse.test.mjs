@@ -16,7 +16,7 @@ import { registerTools } from '../lib/tools.js'
 function harness(session, overrides = {}) {
   const ctx = fakePluginContext()
   const cache = new StateCache()
-  const config = resolveConfig({ minSummaryChars: 20, maxSummaryChars: 10_000, ...overrides })
+  const config = resolveConfig({ minMemoryChars: 20, maxMemoryChars: 10_000, ...overrides })
   registerTools(ctx, {
     config,
     stateOf: subject => cache.stateOf(subject),
@@ -48,9 +48,9 @@ test('a recycled anchor is reused while survivors keep their anchors', async () 
   const harnessed = harness(session)
   let state = foldSession(session)
   const anchors = visibleAnchors(state)
-  await harnessed.call('compress', {
+  await harnessed.call('forget', {
     from: anchors[0],
-    summary: 'The completed history was summarized and its inner anchor was freed.',
+    'distilled-memory': 'The completed history was summarized and its inner anchor was freed.',
   })
   state = foldSession(session)
   assert.ok(state.free.includes(anchors[1]))
@@ -71,9 +71,9 @@ test('re-compressing one block keeps its boundary references', async () => {
   const harnessed = harness(session)
   let state = foldSession(session)
   const anchors = visibleAnchors(state)
-  await harnessed.call('compress', {
+  await harnessed.call('forget', {
     from: anchors[0],
-    summary: 'First summary with enough detail to be accepted.',
+    'distilled-memory': 'First summary with enough detail to be accepted.',
   })
   state = foldSession(session)
   const block = state.nodes.find(node => node.block)
@@ -83,9 +83,9 @@ test('re-compressing one block keeps its boundary references', async () => {
   assert.ok(refsBefore.left >= 1)
   assert.ok(refsBefore.right >= 1)
 
-  await harnessed.call('compress', {
+  await harnessed.call('forget', {
     from: block.left,
-    summary: 'The same block, folded again with a shorter summary.',
+    'distilled-memory': 'The same block, folded again with a shorter summary.',
   })
   state = foldSession(session)
   assert.equal(state.nodes.filter(node => node.block).length, 1)
@@ -100,9 +100,9 @@ test('replaying the same log twice produces the same anchor space', async () => 
   const harnessed = harness(session)
   let state = foldSession(session)
   const anchors = visibleAnchors(state)
-  await harnessed.call('compress', {
+  await harnessed.call('forget', {
     from: anchors[0],
-    summary: 'First summary with enough detail to be accepted.',
+    'distilled-memory': 'First summary with enough detail to be accepted.',
   })
   session.user('a later message that reuses a released anchor')
   const first = foldSession(session)

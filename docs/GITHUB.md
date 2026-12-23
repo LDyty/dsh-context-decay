@@ -7,9 +7,9 @@
 
 | 字段 | 值 |
 |---|---|
-| 名称 | `dsh-context-decay` |
-| 描述 | 面向 DeepSeek Harness 的模型驱动的上下文自觉压缩。需要打 DSH 宿主补丁，不是装上即用的插件。 |
-| Topics | `deepseek-harness`、`dsh`、`dsh-plugin`、`context-compression`、`context-decay`、`compaction`、`llm`、`agent` |
+| 名称 | `dsh-context-forgetting` |
+| 描述 | 面向 DeepSeek Harness 的模型驱动的上下文遗忘。需要打 DSH 宿主补丁，不是装上即用的插件。 |
+| Topics | `deepseek-harness`、`dsh`、`dsh-plugin`、`context-forgetting`、`memory-distillation`、`context-management`、`compaction`、`llm`、`agent` |
 | 默认分支 | `main` |
 | 许可证 | MIT |
 
@@ -19,11 +19,11 @@
 
 首屏按以下顺序回答：
 
-1. 做什么：模型选段、有损压缩、四字符随机锚点与锚点池。
+1. 做什么：模型选段、有损遗忘、四字符随机锚点与锚点池。
 2. 怎么装：手动打宿主补丁 + bundle/tarball；链接 `docs/INSTALL.md`。
-3. 不是什么：不是市场一键包；不可恢复；不自动压缩。
+3. 不是什么：不是市场一键包；不可恢复；不自动遗忘。
 4. 兼容性：DSH 0.3.0-rc.5 + `modelMessageDecoration` 补丁。
-5. 截图：`docs/assets/panel.png`（侧栏面板，含压力、提醒、锚点池和摘要块）。
+5. 截图：`docs/assets/panel.png`（侧栏面板，含压力、提醒、锚点池和精炼记忆块）。
 
 不要放“一键安装”徽章，也不要把安装命令单独放出来而不带补丁前提。
 
@@ -49,17 +49,17 @@
 
 - 更新 `package.json` 的 `version`；
 - tag：`v0.1.0`；
-- Release 标题：`dsh-context-decay v0.1.0`（标题不带日期）；
+- Release 标题：`dsh-context-forgetting v0.1.0`（标题不带日期）；
 - 附件：
-  - `dsh-context-decay-0.1.0.tgz`（`npm pack`）；
+  - `dsh-context-forgetting-0.1.0.tgz`（`npm pack`）；
   - `dsh-model-message-decoration.patch`；
   - `SHA256SUMS.txt`。
 
 PowerShell 校验和示例：
 
 ```powershell
-Get-FileHash .\dsh-context-decay-0.1.0.tgz -Algorithm SHA256 |
-  ForEach-Object { "$($_.Hash.ToLower())  dsh-context-decay-0.1.0.tgz" } |
+Get-FileHash .\dsh-context-forgetting-0.1.0.tgz -Algorithm SHA256 |
+  ForEach-Object { "$($_.Hash.ToLower())  dsh-context-forgetting-0.1.0.tgz" } |
   Set-Content SHA256SUMS.txt
 ```
 
@@ -69,9 +69,9 @@ GitHub 自动生成的 source archive 不能代替构建后的 tarball：source 
 ## Release 说明模板
 
 ```markdown
-## dsh-context-decay v0.1.0
+## dsh-context-forgetting v0.1.0
 
-面向 DeepSeek Harness 的模型驱动的上下文自觉压缩。
+面向 DeepSeek Harness 的模型驱动的上下文遗忘。
 
 ### 环境要求
 
@@ -87,20 +87,20 @@ GitHub 自动生成的 source archive 不能代替构建后的 tarball：source 
 1. 给 DSH checkout 应用 `dsh-model-message-decoration.patch`。
 2. 在该 checkout 中执行 `pnpm install && pnpm build`。
 3. 安装附件 tarball：
-   `dsh plugin --profile web add ./dsh-context-decay-0.1.0.tgz`
+   `dsh plugin --profile web add ./dsh-context-forgetting-0.1.0.tgz`
 4. 启动 `dsh web --profile web`，验证锚点、工具和面板。
 
 完整步骤：`docs/INSTALL.md`。
 
 ### 说明
 
-- 摘要是有损的；没有恢复、decompress 或原文搜索。
+- 精炼记忆是有损的；没有恢复、decompress 或原文搜索。
 - 宿主补丁是硬性前提，没有运行时回退。
 ```
 
 ## 不要用 `github:` 安装
 
-`dsh plugin add github:<owner>/dsh-context-decay` 会拉源码并执行 `prepare` 构建。
+`dsh plugin add github:<owner>/dsh-context-forgetting` 会拉源码并执行 `prepare` 构建。
 本包没有自包含 `prepare`，因此不支持该路径。请使用 Release tarball 或本地 checkout。
 
 ## 发布后分享

@@ -28,8 +28,17 @@ export interface ResolvedConfig {
    */
   readonly reservedOutputTokens: number | null
   readonly defaultContextWindowTokens: number
-  readonly minSummaryChars: number
-  readonly maxSummaryChars: number
+  /**
+   * Minimum characters in a distilled memory. Applies to every forget call.
+   * 中文：一份精炼记忆的最小字符数；每次遗忘调用都适用。
+   */
+  readonly minMemoryChars: number
+  /**
+   * Maximum characters in a distilled memory for an ordinary forget call.
+   * A forced memory-stack merge replaces this cap with N × 3000 characters.
+   * 中文：普通遗忘调用的精炼记忆字符上限；强制合并记忆栈时改由 N × 3000 控制。
+   */
+  readonly maxMemoryChars: number
   /**
    * Reject a fold whose first-request miss exceeds this estimate; null disables the guard.
    * 中文：首次请求 miss 超过该估算时拒绝折叠；null 关闭该保护。
@@ -53,8 +62,8 @@ const DEFAULTS: ResolvedConfig = {
   contextWindowTokens: null,
   reservedOutputTokens: null,
   defaultContextWindowTokens: 200_000,
-  minSummaryChars: 20,
-  maxSummaryChars: 10_000,
+  minMemoryChars: 20,
+  maxMemoryChars: 10_000,
   maxMissTokens: null,
   maxPaybackRequests: null,
   audit: false,
@@ -68,41 +77,41 @@ const DEFAULTS: ResolvedConfig = {
 export function resolveConfig(input: unknown): ResolvedConfig {
   if (input === undefined || input === null) return DEFAULTS
   if (typeof input !== 'object' || Array.isArray(input)) {
-    throw new TypeError('context-decay：config 必须是对象')
+    throw new TypeError('context-forgetting：config 必须是对象')
   }
   const raw = input as Record<string, unknown>
   for (const key of Object.keys(raw)) {
-    if (!(key in DEFAULTS)) throw new TypeError(`context-decay：未知配置 key "${key}"`)
+    if (!(key in DEFAULTS)) throw new TypeError(`context-forgetting：未知配置 key "${key}"`)
   }
   const integer = (key: keyof ResolvedConfig, minimum: number): number => {
     const value = raw[key as string]
     if (value === undefined) return DEFAULTS[key] as number
     if (!Number.isSafeInteger(value) || (value as number) < minimum) {
-      throw new TypeError(`context-decay：${key} 必须是 >= ${minimum} 的整数`)
+      throw new TypeError(`context-forgetting：${key} 必须是 >= ${minimum} 的整数`)
     }
     return value as number
   }
   const boolean = (key: keyof ResolvedConfig): boolean => {
     const value = raw[key as string]
     if (value === undefined) return DEFAULTS[key] as boolean
-    if (typeof value !== 'boolean') throw new TypeError(`context-decay：${key} 必须是布尔值`)
+    if (typeof value !== 'boolean') throw new TypeError(`context-forgetting：${key} 必须是布尔值`)
     return value
   }
   const contextWindow = raw['contextWindowTokens']
   if (contextWindow !== undefined && contextWindow !== null
     && (!Number.isSafeInteger(contextWindow) || (contextWindow as number) <= 0)) {
-    throw new TypeError('context-decay：contextWindowTokens 必须是 null 或正整数')
+    throw new TypeError('context-forgetting：contextWindowTokens 必须是 null 或正整数')
   }
   const reservedOutput = raw['reservedOutputTokens']
   if (reservedOutput !== undefined && reservedOutput !== null
     && (!Number.isSafeInteger(reservedOutput) || (reservedOutput as number) <= 0)) {
-    throw new TypeError('context-decay：reservedOutputTokens 必须是 null 或正整数')
+    throw new TypeError('context-forgetting：reservedOutputTokens 必须是 null 或正整数')
   }
   const optionalLimit = (key: 'maxMissTokens' | 'maxPaybackRequests'): number | null => {
     const value = raw[key]
     if (value === undefined || value === null) return null
     if (!Number.isSafeInteger(value) || (value as number) < 1) {
-      throw new TypeError(`context-decay：${key} 必须是 null 或正整数`)
+      throw new TypeError(`context-forgetting：${key} 必须是 null 或正整数`)
     }
     return value as number
   }
@@ -111,15 +120,15 @@ export function resolveConfig(input: unknown): ResolvedConfig {
     contextWindowTokens: contextWindow === null || contextWindow === undefined ? null : contextWindow as number,
     reservedOutputTokens: reservedOutput === null || reservedOutput === undefined ? null : reservedOutput as number,
     defaultContextWindowTokens: integer('defaultContextWindowTokens', 1024),
-    minSummaryChars: integer('minSummaryChars', 1),
-    maxSummaryChars: integer('maxSummaryChars', 16),
+    minMemoryChars: integer('minMemoryChars', 1),
+    maxMemoryChars: integer('maxMemoryChars', 16),
     maxMissTokens: optionalLimit('maxMissTokens'),
     maxPaybackRequests: optionalLimit('maxPaybackRequests'),
     audit: boolean('audit'),
     debug: boolean('debug'),
   }
-  if (config.minSummaryChars > config.maxSummaryChars) {
-    throw new TypeError('context-decay：minSummaryChars 不能大于 maxSummaryChars')
+  if (config.minMemoryChars > config.maxMemoryChars) {
+    throw new TypeError('context-forgetting：minMemoryChars 不能大于 maxMemoryChars')
   }
   return config
 }

@@ -52,6 +52,17 @@ export declare class DecayError extends Error {
     constructor(message: string);
 }
 /**
+ * Fraction of the effective window at which the live distilled-memory stack
+ * triggers a forced consolidation from the oldest S# anchor.
+ * 中文：存活精炼记忆栈占有效窗口达到该比例后，强制从最早的 S# 锚点合并。
+ */
+export declare const MEMORY_STACK_MERGE_RATIO = 0.15;
+/**
+ * Characters allowed per pre-existing memory block in a forced consolidation.
+ * 中文：强制合并时，压缩前每个已有精炼记忆块对应的字符预算。
+ */
+export declare const MERGED_MEMORY_CHARS_PER_BLOCK = 3000;
+/**
  * Index of the first surface node appended during the current (protected) turn.
  * 中文：当前（受保护）回合里第一个新追加 surface 节点的下标。
  */
@@ -72,6 +83,31 @@ export declare function protectedTurnAnchor(state: DecayState, pending?: readonl
  * 中文：本次请求中最后一个允许折叠的 surface 下标。
  */
 export declare function compressibleEndIndex(state: DecayState): number;
+/**
+ * Snapshot of the live distilled-memory stack before the protected turn.
+ * 中文：受保护当前回合之前存活精炼记忆栈的快照。
+ */
+export interface SummaryStackStats {
+    readonly count: number;
+    /**
+     * Estimated text tokens of all live memory blocks, using the language-aware
+     * text heuristic rather than the per-message fixed heuristic.
+     * 中文：所有存活精炼记忆块的预计文本 token 数，使用区分语言的文本启发式。
+     */
+    readonly tokens: number;
+    readonly firstAnchor: string | null;
+}
+/**
+ * Compute the live memory-stack statistics. All summary blocks before the
+ * protected current turn are included, whether or not their cut is selectable.
+ * 中文：计算存活精炼记忆栈统计；受保护当前回合之前的摘要块都计入，不论其切点是否可选。
+ */
+export declare function summaryStackStats(state: DecayState): SummaryStackStats;
+/**
+ * Whether the memory stack exceeds 15% of the effective window (strictly).
+ * 中文：精炼记忆栈是否严格超过有效窗口的 15%。
+ */
+export declare function memoryStackMergeRequired(state: DecayState, effectiveWindow: number): boolean;
 /**
  * Whether an assistant tool call/result pairing cut is balanced before every node and after the tail.
  * 中文：每个节点之前和整个 tail 之后，assistant tool call/result 配对切点是否平衡。
@@ -96,6 +132,11 @@ export interface CompressionStarts {
  * 中文：为一个重放状态计算允许的 `from` 锚点。
  */
 export declare function allowedCompressionStarts(state: DecayState): CompressionStarts;
+/**
+ * Restrict allowed starts to the oldest live memory anchor for a forced merge.
+ * 中文：强制合并时，将允许起点限制为最早存活的精炼记忆锚点。
+ */
+export declare function oldestMemoryOnlyStarts(starts: CompressionStarts): CompressionStarts;
 /**
  * Resolve one compression start against the current replay state. The end is
  * always the last compressible node before the protected current turn.

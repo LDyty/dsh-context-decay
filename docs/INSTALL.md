@@ -13,7 +13,7 @@
 ## 开始之前
 
 - 使用**干净的 DSH 0.3.0-rc.5 checkout**。不要给日常使用的 checkout 打补丁，除非你能安全地重建它。
-- 使用单独的测试 profile（例如 `web-decay`），避免补丁影响正常 profile。
+- 使用单独的测试 profile（例如 `web-forgetting`），避免补丁影响正常 profile。
 - 准备 Git、Node.js（`^24.22.3` 或 `>=26.13.1`，DSH 0.3.0-rc.5 的宿主引擎要求）、pnpm。
 - 打补丁前先建分支或提交，保证一条命令可以回滚。
 - 在插件目录运行 `npm run check:patch`。宿主补丁必须是 LF；CRLF 副本会让
@@ -32,8 +32,8 @@ node -p "require('./package.json').version"
 ## 2. 应用补丁
 
 ```bash
-git apply --check /path/to/dsh-context-decay/patches/dsh-model-message-decoration.patch
-git apply /path/to/dsh-context-decay/patches/dsh-model-message-decoration.patch
+git apply --check /path/to/dsh-context-forgetting/patches/dsh-model-message-decoration.patch
+git apply /path/to/dsh-context-forgetting/patches/dsh-model-message-decoration.patch
 git diff --stat
 ```
 
@@ -43,8 +43,8 @@ diff 应显示消息装饰服务、agent-loop 调用点、token meter 改动。�
 
 ```powershell
 cd G:\develop\ai-projects\deepseek-harness
-git apply --check G:\develop\ai-projects\dsh-context-decay\patches\dsh-model-message-decoration.patch
-git apply G:\develop\ai-projects\dsh-context-decay\patches\dsh-model-message-decoration.patch
+git apply --check G:\develop\ai-projects\dsh-context-forgetting\patches\dsh-model-message-decoration.patch
+git apply G:\develop\ai-projects\dsh-context-forgetting\patches\dsh-model-message-decoration.patch
 git diff --stat
 ```
 
@@ -69,7 +69,7 @@ pnpm build
 如果从源码 checkout 运行，使用该 checkout 的 CLI：
 
 ```bash
-pnpm dsh --profile web-decay ...
+pnpm dsh --profile web-forgetting ...
 ```
 
 如果 `dsh` 已全局安装，直接用 `dsh` 即可。
@@ -90,7 +90,7 @@ npm test
 
 ```bash
 npm pack
-# 生成 dsh-context-decay-0.1.0.tgz
+# 生成 dsh-context-forgetting-0.1.0.tgz
 ```
 
 tarball 包含 `lib/`、`cordis.patch.yml`、`patches/` 和文档。用户用下一节的命令安装。
@@ -100,13 +100,13 @@ tarball 包含 `lib/`、`cordis.patch.yml`、`patches/` 和文档。用户用下
 从插件 checkout 安装：
 
 ```bash
-dsh plugin --profile web-decay add /path/to/dsh-context-decay
+dsh plugin --profile web-forgetting add /path/to/dsh-context-forgetting
 ```
 
 或从 tarball 安装：
 
 ```bash
-dsh plugin --profile web-decay add ./dsh-context-decay-0.1.0.tgz
+dsh plugin --profile web-forgetting add ./dsh-context-forgetting-0.1.0.tgz
 ```
 
 包声明了 `dsh.bundle.patch`，所以 `dsh plugin` 会记录该 bundle 并应用 `cordis.patch.yml`：
@@ -114,9 +114,9 @@ dsh plugin --profile web-decay add ./dsh-context-decay-0.1.0.tgz
 - 关闭官方自动压缩（`compaction-basic.auto: false`）；
 - 保留手动 `/compact` 命令（`command-compact`）；
 - 在存在对应行时关闭 `tool-result-pruner`、`image-offload`；
-- 插入 `context-decay`。
+- 插入 `context-forgetting`。
 
-`/compact` 是手动宿主兜底：它写官方 checkpoint，不是 context-decay 块；插件的面板和
+`/compact` 是手动宿主兜底：它写官方 checkpoint，不是本插件的精炼记忆块；插件的面板和
 锚点 replay 会把它当普通历史。只在会话已经大到无法正常请求时使用。
 
 如果 profile 没有其中某个可选行，安装前从 `cordis.patch.yml` 删除对应块；patch 指向不存在的 row 可能在组合阶段失败。
@@ -125,25 +125,25 @@ dsh plugin --profile web-decay add ./dsh-context-decay-0.1.0.tgz
 
 bundle patch 只作用于 host 层行。内置 preset 会保留自己的 realm-local
 `compaction-basic`（自动压缩开启）和 `tool-result-pruner`；使用该 preset 的 profile
-仍可能和 context-decay 同时压缩。请移除该 preset 的 `compaction` 组，或把其中的
+仍可能与上下文遗忘同时改写上下文。请移除该 preset 的 `compaction` 组，或把其中的
 `compaction-basic` 设为 `config: { auto: false }` 并关闭 `tool-result-pruner`。
 插件无法从 bundle patch 修改 preset 内部的行。
 
 ## 6. 启动并验证
 
 ```bash
-dsh web --profile web-decay
+dsh web --profile web-forgetting
 ```
 
 验证：
 
-1. 系统提示包含 `上下文自觉压缩已启用。`
-2. 新会话中，摘要块显示 `⟦S#a8c5⟧`，每回合首条可选消息显示 `⟦F#a8c5⟧`。
-3. 只有 `compress` 工具可用（`drop` 已移除）。
+1. 系统提示包含 `上下文遗忘已启用。`
+2. 新会话中，精炼记忆块显示 `⟦S#a8c5⟧`，每回合首条可选消息显示 `⟦F#a8c5⟧`。
+3. 只有 `forget` 工具可用（`drop` 已移除）。
 4. 侧栏面板显示压力、每轮开始提醒、锚点池、块和请求计数。
-5. 如果启用 `audit`，`$DSH_HOME/context-decay/audit.jsonl` 有记录。
+5. 如果启用 `audit`，`$DSH_HOME/context-forgetting/audit.jsonl` 有记录。
 
-插件只由安装它的 profile 或 `--patch` overlay 挂载。另一个 home/profile 启动的日常实例不会继承插件，侧栏不会出现面板，模型也没有工具。`compress` 是模型工具，不是侧栏按钮；模型调用时才在对话里出现，侧栏只显示面板。
+插件只由安装它的 profile 或 `--patch` overlay 挂载。另一个 home/profile 启动的日常实例不会继承插件，侧栏不会出现面板，模型也没有工具。`forget` 是模型工具，不是侧栏按钮；模型调用时才在对话里出现，侧栏只显示面板。
 
 如果使用自定义测试启动器，先确认启动命令带着同一个 `--patch` overlay（或 profile 自己的 `cordis.patch.yml` 包含插入行），再排查插件。`--patch` 是 dsh 的全局参数，必须放在 `--port` 等 web app 参数之前；放在 `--port` 后面会被当成 web app 参数并报 `unknown option '--patch'`。
 
@@ -156,12 +156,12 @@ dsh web --profile web-decay
 完全移除：
 
 ```bash
-dsh plugin --profile web-decay remove dsh-context-decay
-git -C /path/to/deepseek-harness apply -R /path/to/dsh-context-decay/patches/dsh-model-message-decoration.patch
+dsh plugin --profile web-forgetting remove dsh-context-forgetting
+git -C /path/to/deepseek-harness apply -R /path/to/dsh-context-forgetting/patches/dsh-model-message-decoration.patch
 pnpm -C /path/to/deepseek-harness build
 ```
 
-先移除插件，再回滚补丁；否则模型请求里仍带装饰，而未打补丁的宿主不认识它们。已有摘要块会留在会话日志中；移除插件不会改写它们。
+先移除插件，再回滚补丁；否则模型请求里仍带装饰，而未打补丁的宿主不认识它们。已有精炼记忆块会留在会话日志中；移除插件不会改写它们。
 
 ## 排查
 
@@ -176,9 +176,9 @@ pnpm -C /path/to/deepseek-harness build
 | 官方自动压缩仍在运行 | `compaction-basic.auto` 不是 `false`；修正 bundle patch。 |
 | `/compact` 不可用 | `command-compact` 被禁用或 profile 缺该行。 |
 | 客户端面板缺失 | profile 缺少客户端 UI 包，或 `lib/client.js` 不存在。 |
-| 侧栏没有「上下文自觉压缩」，工具也不可用 | 当前实例没有挂载插件：profile/home 不对、缺少 `--patch` overlay，或 profile patch 没有插入行。重启安装了插件的实例；另一个日常实例不会继承插件。 |
-| `compress` 在侧栏看不到 | 它是模型工具，不是侧栏按钮；模型调用时才在对话里出现。侧栏只显示面板。 |
-| `compress` 拒绝旧 span | span 包含当前回合或工具组；选择组外边界。 |
+| 侧栏没有「上下文遗忘」，工具也不可用 | 当前实例没有挂载插件：profile/home 不对、缺少 `--patch` overlay，或 profile patch 没有插入行。重启安装了插件的实例；另一个日常实例不会继承插件。 |
+| `forget` 在侧栏看不到 | 它是模型工具，不是侧栏按钮；模型调用时才在对话里出现。侧栏只显示面板。 |
+| `forget` 拒绝旧 span | span 包含当前回合或工具组；选择组外边界。 |
 
 ## 分发说明
 

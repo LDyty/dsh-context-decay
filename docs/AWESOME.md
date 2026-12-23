@@ -13,13 +13,13 @@
 ## 条目草稿
 
 ```markdown
-- [dsh-context-decay](https://github.com/<owner>/dsh-context-decay) — 面向 DeepSeek
-  Harness 的模型驱动的上下文自觉压缩：四字符随机锚点、模型选段、自写摘要、仅 compress、无 drop。
+- [dsh-context-forgetting](https://github.com/<owner>/dsh-context-forgetting) — 面向 DeepSeek
+  Harness 的模型驱动的上下文遗忘：四字符随机锚点、模型选段、自写精炼记忆、仅 forget、无 drop。
   **需要打 DSH 宿主补丁，不是装上即用的插件。**
 ```
 
 请保留加粗的宿主补丁说明。不要写成“一键安装”，也不要在条目里只放
-`dsh plugin add dsh-context-decay`。
+`dsh plugin add dsh-context-forgetting`。
 
 ## 向维护者说明
 

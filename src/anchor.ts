@@ -187,5 +187,5 @@ export function nextUnusedAnchor(seed: string, counter: number, used: ReadonlySe
     cursor += 1
     if (!used.has(anchor)) return { anchor, counter: cursor }
   }
-  throw new Error('context-decay：锚点池已用尽（所有四字符句柄都生成过了）')
+  throw new Error('context-forgetting：锚点池已用尽（所有四字符句柄都生成过了）')
 }

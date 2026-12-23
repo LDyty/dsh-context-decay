@@ -31,7 +31,7 @@ import type {
  * Exact path of the content route, below the shared `/api` channel.
  * 中文：内容路由在共享 `/api` 通道下的精确路径。
  */
-export const CONTENT_PATH = '/api/context-decay.node'
+export const CONTENT_PATH = '/api/context-forgetting.node'
 
 /**
  * Hard cap on the text one response carries, in UTF-16 code units.
@@ -181,7 +181,7 @@ export function registerContentRoute(ctx: PluginContextLike, deps: ContentRouteD
       const dispose = channel.register(contentRoute(deps))
       deps.log?.(`内容路由已挂载：${CONTENT_PATH}`)
       return () => { void dispose() }
-    }, 'context-decay: node content route')
+    }, 'context-forgetting: node content route')
   }
   if (typeof ctx.inject === 'function') ctx.inject(['connection'], mount)
   else mount(ctx)

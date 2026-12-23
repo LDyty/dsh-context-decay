@@ -1,5 +1,5 @@
 /**
- * Model-facing tool: compress.
+ * Model-facing tool: forget.
  *
  * Every call validates against the replayed surface before writing anything, so
  * a rejected call leaves the Session unchanged and returns one actionable error
@@ -7,7 +7,7 @@
  * `compaction/summary` (shadow price + ledger) immediately followed by the
  * replacement `user/message`.
  *
- * 中文：模型可见工具：compress。
+ * 中文：模型可见工具：forget。
  * 每次调用写任何东西之前都先对重放 surface 校验，因此被拒绝的调用不会改变 Session，
  * 只向模型返回一条可操作的错误。写入复用宿主已消毒的事件词汇：
  * `compaction/summary`（shadow price + ledger）后面紧跟 replacement `user/message`。

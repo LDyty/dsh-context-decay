@@ -37,7 +37,7 @@ const harness = candidates.find(value => {
 })
 if (harness === undefined) {
   console.error(
-    '[context-decay] client build needs a DSH checkout with tsdown installed. '
+    '[context-forgetting] client build needs a DSH checkout with tsdown installed. '
     + 'Set DSH_HARNESS_ROOT to that checkout. Published packages ship prebuilt lib/client.js.',
   )
   process.exit(1)
@@ -71,4 +71,4 @@ const output = `${banner}${intro}${chunk.code}\n${footer}`
 const target = join(project, 'lib', 'client.js')
 mkdirSync(dirname(target), { recursive: true })
 writeFileSync(target, output)
-console.log(`[context-decay] client bundle: ${target} (${Buffer.byteLength(output)} bytes)`)
+console.log(`[context-forgetting] client bundle: ${target} (${Buffer.byteLength(output)} bytes)`)

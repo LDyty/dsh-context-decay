@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FakeSession, foldSession } from './helpers.mjs'
+import { FakeSession, foldSession, memoryStackedSession } from './helpers.mjs'
 import { formatAnchor } from '../lib/anchor.js'
 import { apply } from '../lib/index.js'
 
@@ -76,7 +76,7 @@ test('new turns remind only at or above 10% effective pressure', async () => {
   assert.equal(first.messages[0].source.reason, 'turn-start')
   assert.equal(
     first.messages[0].content[0].text,
-    'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。',
+    'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。',
   )
 
   const sameTurn = await preStep(listeners, session)
@@ -114,7 +114,7 @@ test('a claimed user message predicts the anchor used by the turn-start reminder
   assert.ok(current !== undefined && current.left !== null)
   assert.ok(
     text.includes(
-      `压缩从from锚点到${formatAnchor(current.left, 'F')}之前的历史（${formatAnchor(current.left, 'F')}锚点的内容不属于历史）。`,
+      `遗忘从from锚点到${formatAnchor(current.left, 'F')}之前的历史（${formatAnchor(current.left, 'F')}锚点的内容不属于历史）。`,
     ),
   )
 })
@@ -143,11 +143,29 @@ test('above 85% effective context the reminder requires one compression', async 
   assert.ok(currentTurn !== undefined && currentTurn.left !== null)
   assert.equal(
     text,
-    '有效窗口已大于85%，必须先压缩一次再继续做事。'
-      + `压缩从from锚点到${formatAnchor(currentTurn.left, 'F')}之前的历史（${formatAnchor(currentTurn.left, 'F')}锚点的内容不属于历史）。`
+    '有效窗口已大于85%，必须先遗忘一次再继续做事。'
+      + `遗忘从from锚点到${formatAnchor(currentTurn.left, 'F')}之前的历史（${formatAnchor(currentTurn.left, 'F')}锚点的内容不属于历史）。`
       + `from只能选择${formatAnchor(first.left, 'F')}锚点。`,
   )
   assert.doesNotMatch(text, /摘要锚点/)
+})
+
+test('the turn-start reminder switches to oldest-memory-only above 15% of the effective window', async () => {
+  const session = memoryStackedSession({ blocks: 4, blockChars: 3_000 })
+  const measurements = { [session.id]: 10_000 }
+  const { ctx, listeners } = fakeContext([session], measurements)
+  apply(ctx, {})
+
+  const result = await preStep(listeners, session)
+  assert.equal(result.messages.length, 1)
+  const text = result.messages[0].content[0].text
+  const state = foldSession(session)
+  const oldest = state.nodes.find(node => node.block)?.left
+  assert.ok(oldest !== undefined && oldest !== null)
+  assert.match(text, new RegExp(`from只能选择最早的记忆锚点${formatAnchor(oldest, 'S')}锚点。`))
+  assert.match(text, /更老旧的记忆必须收成一份更精炼的记忆，依据重要性决定留下哪些细节、记到多详细。/)
+  assert.doesNotMatch(text, /from只能选择S#锚点或|from只能选择⟦F#/)
+  assert.doesNotMatch(text, /15%|3000|字符上限|×/)
 })
 
 test('each session view keeps its own pressure after switching sessions', async () => {

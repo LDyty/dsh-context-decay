@@ -15,6 +15,7 @@
  * 预留仍然对人类可见。预读取自最新 `request/header` 快照（`header.config.maxTokens`），
  * 也就是循环本请求实际使用的上限；不需要额外查询 LLM。
  */
+import type { ResolvedConfig } from './config.js';
 import type { SessionLike } from './types.js';
 /**
  * Where the total capacity came from.
@@ -85,6 +86,12 @@ export interface WindowInputs {
  * 中文：从配置、路由和请求 header 解析有效窗口。
  */
 export declare function planWindow(inputs: WindowInputs): WindowPlan;
+/**
+ * Resolve the effective window for one live session using the same inputs as
+ * the reminder and panel.
+ * 中文：使用与提醒和面板相同的输入，为当前会话解析有效窗口。
+ */
+export declare function windowForSession(session: SessionLike, config: Pick<ResolvedConfig, 'contextWindowTokens' | 'reservedOutputTokens' | 'defaultContextWindowTokens'>): WindowPlan;
 /**
  * Read the output reservation from the latest `request/header` snapshot.
  *

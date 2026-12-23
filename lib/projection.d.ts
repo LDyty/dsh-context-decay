@@ -4,7 +4,7 @@
  * The projection is a pure fold over committed session events: the same
  * deterministic anchor replay the decorator and tool use, exposed as a compact
  * JSON view. The projection registry drives it on every event and ships the
- * wire view to the browser, where `useProjection('contextDecay')` reads it.
+ * wire view to the browser, where `useProjection('contextForgetting')` reads it.
  *
  * The state must be plain JSON (the projection cache persists and replays it),
  * so every collection in `DecayState` is a plain array or record.
@@ -12,7 +12,7 @@
  * 中文：侧栏可视化用的宿主侧 session projection。
  * projection 是对已提交 session 事件的纯 fold：与 decorator 和 tool 使用同一套
  * 确定性锚点重放，只是暴露成紧凑 JSON 视图。projection registry 在每次事件时驱动它，
- * 并把 wire view 送到浏览器，由 `useProjection('contextDecay')` 读取。
+ * 并把 wire view 送到浏览器，由 `useProjection('contextForgetting')` 读取。
  * 状态必须是普通 JSON（projection cache 会持久化并重放它），所以 `DecayState` 里的
  * 集合都是普通数组或 record。
  */
@@ -23,7 +23,7 @@ import type { SessionEventLike } from './types.js';
  * Bump when the fold semantics or the wire fields change.
  * 中文：fold 语义或 wire 字段变化时递增。
  */
-export declare const DECAY_PROJECTION_VERSION = 8;
+export declare const DECAY_PROJECTION_VERSION = 9;
 /**
  * Host-side pressure snapshot shown beside the model-facing reminder.
  * 中文：显示在模型侧提醒旁边的宿主侧压力快照。
@@ -175,9 +175,9 @@ declare function parseState(value: unknown): DecayState;
  */
 declare function parseView(value: unknown): ContextDecayView;
 /**
- * Build the `contextDecay` projection registration.
+ * Build the `contextForgetting` projection registration.
  *
- * 中文：构造 `contextDecay` projection 注册。
+ * 中文：构造 `contextForgetting` projection 注册。
  *
  * @param getRuntime - reads the host-side pressure/reminder/request snapshot for one session id.
  * 中文：读取某个 session id 的宿主侧压力/提醒/请求快照。

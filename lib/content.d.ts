@@ -21,7 +21,7 @@ import type { HostFetchRouteLike, MessageLike, PluginContextLike, SessionLike } 
  * Exact path of the content route, below the shared `/api` channel.
  * 中文：内容路由在共享 `/api` 通道下的精确路径。
  */
-export declare const CONTENT_PATH = "/api/context-decay.node";
+export declare const CONTENT_PATH = "/api/context-forgetting.node";
 /**
  * Hard cap on the text one response carries, in UTF-16 code units.
  * 中文：单次响应携带文本的硬上限（UTF-16 码元）。

@@ -1,9 +1,9 @@
 /**
- * Dump the relevant event types and compression transactions of one stored session.
+ * Dump the relevant event types and forgetting transactions of one stored session.
  *
  * Usage: node scripts/inspect-session.mjs <session.jsonl.zstd> <out.jsonl>
  *
- * 中文：导出某个已存储 session 的相关事件类型和压缩事务。
+ * 中文：导出某个已存储 session 的相关事件类型和遗忘事务。
  * 用法：node scripts/inspect-session.mjs <session.jsonl.zstd> <out.jsonl>
  */
 

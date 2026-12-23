@@ -1,15 +1,16 @@
 /**
- * Minimal reminders: one per new turn, only at or above 10% effective pressure,
- * a short turn-start nudge, plus a required compression above 85%.
+ * Turn-start reminders for context forgetting: one per new turn at or above
+ * 10% effective pressure, a forced forget above 85%, and an oldest-memory-only
+ * start when the memory stack exceeds 15% of the effective window.
  *
- * 中文：自觉压缩提醒：每个新回合一条，仅有效窗口压力达到 10% 时注入；
- * 正文说明 compress 只能在每回合第一次工具或命令调用时使用，必须先考虑是否立即压缩历史；
- * 当前回合有锚点时，考虑句直接写明压缩范围；超过 85% 时再要求先压缩一次再继续做事。
+ * 中文：上下文遗忘的回合开始提醒：有效窗口压力达到 10% 时每回合一条，超过 85% 时要求先遗忘；
+ * 精炼记忆栈超过有效窗口 15% 时只允许从最早的记忆锚点开始。
  */
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { formatAnchor } from '../lib/anchor.js'
+import { MEMORY_STACK_MERGE_RATIO } from '../lib/blocks.js'
 import {
   HIGH_PRESSURE_RATIO,
   REMINDER_MIN_RATIO,
@@ -25,9 +26,11 @@ import {
 import { FakeSession, foldSession } from './helpers.mjs'
 
 const WINDOW = 792_576
+const MERGE_ADVICE = '更老旧的记忆必须收成一份更精炼的记忆，依据重要性决定留下哪些细节、记到多详细。'
 
-test('10% of the effective window is the reminder floor', () => {
+test('10% of the effective window is the reminder floor and 15% is the memory-stack merge threshold', () => {
   assert.equal(REMINDER_MIN_RATIO, 0.10)
+  assert.equal(MEMORY_STACK_MERGE_RATIO, 0.15)
   assert.equal(turnStartReminderDue(true, false, 0.099), false)
   assert.equal(turnStartReminderDue(true, false, 0.10), true)
   assert.equal(turnStartReminderDue(true, false, 0.5), true)
@@ -44,17 +47,17 @@ test('tiers are based on used tokens, not the effective-window ratio', () => {
   assert.equal(reminderTierLabel('long'), '长上下文')
   assert.equal(reminderTierLabel('low-efficiency'), '低效区')
   assert.equal(reminderTierHint('normal'), '余量充足')
-  assert.equal(reminderTierHint('long'), '性能渐降，建议压缩')
-  assert.equal(reminderTierHint('low-efficiency'), '性能明显下降，优先压缩')
+  assert.equal(reminderTierHint('long'), '性能渐降，建议遗忘')
+  assert.equal(reminderTierHint('low-efficiency'), '性能明显下降，优先遗忘')
 })
 
 test('the reminder is a short new-turn prompt with no token or tier detail', () => {
-  const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
+  const base = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。'
   const text = reminderText({ tokens: 108_000, window: WINDOW, ratio: 108_000 / WINDOW })
   assert.equal(text, base)
-  assert.match(text, /compress工具只能在每回合的第一次工具或命令调用时调用/)
-  assert.match(text, /必须先考虑是否立即压缩历史/)
-  assert.doesNotMatch(text, /自觉压缩提醒|来自自觉压缩工具|spans|摘要|锚点|请|token|百分比|普通|长上下文|低效区/)
+  assert.match(text, /forget工具只能在每回合的第一次工具或命令调用时调用/)
+  assert.match(text, /必须先考虑是否立即遗忘历史/)
+  assert.doesNotMatch(text, /compress|自觉压缩|摘要|压缩|spans|锚点|请|token|百分比|普通|长上下文|低效区/)
   assert.equal(
     reminderText({ tokens: 300_000, window: WINDOW, ratio: 300_000 / WINDOW }),
     base,
@@ -66,9 +69,9 @@ test('the reminder is a short new-turn prompt with no token or tier detail', () 
 })
 
 test('the reminder names the protected current-turn anchor as the exclusive end', () => {
-  const lead = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
+  const lead = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
   const end = formatAnchor('d7a3', 'F')
-  const scope = `压缩从from锚点到${end}之前的历史（${end}锚点的内容不属于历史）。`
+  const scope = `遗忘从from锚点到${end}之前的历史（${end}锚点的内容不属于历史）。`
   assert.equal(
     reminderText({
       tokens: 300_000,
@@ -97,12 +100,12 @@ test('the reminder names the protected current-turn anchor as the exclusive end'
       ratio: 700_000 / WINDOW,
       protectedTurnAnchor: 'd7a3',
     }),
-    `有效窗口已大于85%，必须先压缩一次再继续做事。${scope}`,
+    `有效窗口已大于85%，必须先遗忘一次再继续做事。${scope}`,
   )
 })
 
-test('above 85% effective context the reminder requires one compression', () => {
-  const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
+test('above 85% effective context the reminder requires one forgetting', () => {
+  const base = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。'
   const below = reminderText({ tokens: 300_000, window: WINDOW, ratio: 300_000 / WINDOW })
   assert.equal(below, base)
   assert.doesNotMatch(below, /有效窗口已大于85%/)
@@ -115,15 +118,12 @@ test('above 85% effective context the reminder requires one compression', () => 
     base,
   )
   const above = reminderText({ tokens: 700_000, window: WINDOW, ratio: 700_000 / WINDOW })
-  assert.equal(
-    above,
-    '有效窗口已大于85%，必须先压缩一次再继续做事。',
-  )
+  assert.equal(above, '有效窗口已大于85%，必须先遗忘一次再继续做事。')
   assert.doesNotMatch(above, /锚点|from/)
 })
 
-test('the reminder appends the summary-stack start constraint', () => {
-  const base = 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。'
+test('the reminder appends the ordinary memory-stack start constraint', () => {
+  const base = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。'
   const next = formatAnchor('c9d1', 'F')
   assert.equal(
     reminderText({
@@ -163,7 +163,44 @@ test('the reminder appends the summary-stack start constraint', () => {
       summaryAnchors: ['a8c5'],
       afterLastSummaryAnchor: 'c9d1',
     }),
-    `有效窗口已大于85%，必须先压缩一次再继续做事。from只能选择S#锚点或${next}锚点。`,
+    `有效窗口已大于85%，必须先遗忘一次再继续做事。from只能选择S#锚点或${next}锚点。`,
+  )
+})
+
+test('an over-15% memory stack restricts the start to the oldest memory and asks for distillation', () => {
+  const end = formatAnchor('d7a3', 'F')
+  const scope = `遗忘从from锚点到${end}之前的历史（${end}锚点的内容不属于历史）。`
+  const text = reminderText({
+    tokens: 300_000,
+    window: WINDOW,
+    ratio: 300_000 / WINDOW,
+    protectedTurnAnchor: 'd7a3',
+    summaryAnchors: ['a8c5', 'b7d2'],
+    afterLastSummaryAnchor: 'c9d1',
+    mergeRequired: true,
+  })
+  assert.equal(
+    text,
+    'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
+      + scope
+      + `from只能选择最早的记忆锚点${formatAnchor('a8c5', 'S')}锚点。${MERGE_ADVICE}`,
+  )
+  assert.doesNotMatch(text, /from只能选择S#锚点或|from只能选择⟦F#/)
+  assert.doesNotMatch(text, /15%|3000|字符上限|上限.*字符|×/)
+
+  const high = reminderText({
+    tokens: 700_000,
+    window: WINDOW,
+    ratio: 700_000 / WINDOW,
+    protectedTurnAnchor: 'd7a3',
+    summaryAnchors: ['a8c5', 'b7d2'],
+    afterLastSummaryAnchor: 'c9d1',
+    mergeRequired: true,
+  })
+  assert.equal(
+    high,
+    `有效窗口已大于85%，必须先遗忘一次再继续做事。${scope}`
+      + `from只能选择最早的记忆锚点${formatAnchor('a8c5', 'S')}锚点。${MERGE_ADVICE}`,
   )
 })
 
@@ -183,7 +220,7 @@ test('a folded notice restores the last reminder from the session log', () => {
     role: 'user',
     content: [{
       type: 'text',
-      text: 'compress工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即压缩历史。',
+      text: 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。',
     }],
     source: { kind: 'context-decay', form: 'notice', atTokens: 1234, ratio: 0.0017 },
   }, { surfaceOp: 'append' })

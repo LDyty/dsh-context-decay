@@ -154,7 +154,7 @@ export function longConversation(turns = 4) {
   session.turnStart()
   session.stepStart()
   session.user('current turn question')
-  session.assistant({ toolCalls: [{ id: 'call-compress', name: 'compress' }] })
+  session.assistant({ toolCalls: [{ id: 'call-compress', name: 'forget' }] })
   return session
 }
 
@@ -208,6 +208,28 @@ export function compressRange(session, startSeq, endSeq, summary, { tier = 1, so
     sourceEventSeqs: [summaryEvent.seq, startSeq, endSeq],
   })
   return message
+}
+
+/**
+ * Build a completed-turn history with `blocks` live distilled-memory blocks
+ * before the protected current turn, plus one completed turn of raw history
+ * after the last memory. Each block uses `blockChars` repeated CJK characters.
+ * 中文：构造受保护当前回合前有若干存活精炼记忆块、最后一个记忆后还有完整原始历史的会话；
+ * 每个记忆块用重复中文字符填充，便于精确控制 token 估算。
+ */
+export function memoryStackedSession({ blocks = 4, blockChars = 3_000 } = {}) {
+  const session = longConversation(blocks + 1)
+  const initial = foldSession(session)
+  const visible = initial.nodes.filter(node => node.left !== null && !node.block
+    && (node.role === 'user' || node.role === 'assistant'))
+  const memory = '旧'.repeat(blockChars)
+  for (let index = 0; index < blocks; index += 1) {
+    const start = visible[index * 2]
+    const end = visible[index * 2 + 1]
+    if (start === undefined || end === undefined) throw new Error('memoryStackedSession needs more completed turns')
+    compressRange(session, start.seq, end.seq, memory)
+  }
+  return session
 }
 
 /**

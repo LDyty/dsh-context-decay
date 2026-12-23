@@ -5,7 +5,7 @@
  * Usage:
  *   node scripts/inspect-audit.mjs [audit.jsonl] [--json]
  *
- * The file defaults to `$DSH_HOME/context-decay/audit.jsonl`. Validation checks
+ * The file defaults to `$DSH_HOME/context-forgetting/audit.jsonl`. Validation checks
  * the schema version v1, the required fields, and that each session's
  * requestIndex strictly increases. Exit code 2 means the file was readable but
  * had problems; exit code 1 means it could not be read.
@@ -13,7 +13,7 @@
  * 中文：汇总并校验请求审计 JSONL 文件。
  * 用法：
  *   node scripts/inspect-audit.mjs [audit.jsonl] [--json]
- * 文件默认为 `$DSH_HOME/context-decay/audit.jsonl`。校验内容包括 schema 版本 v1、必需
+ * 文件默认为 `$DSH_HOME/context-forgetting/audit.jsonl`。校验内容包括 schema 版本 v1、必需
  * 字段，以及每个 session 的 requestIndex 严格递增。退出码 2 表示文件可读但有问题；
  * 退出码 1 表示文件无法读取。
  */

@@ -50,7 +50,7 @@ const payload = (code, message) => ({
 test('INVALID_TOOL_ARGUMENTS retries once per step', async () => {
   const listener = requestErrorListener()
   const next = async () => undefined
-  const failure = payload('INVALID_TOOL_ARGUMENTS', 'Tool call "compress": Unexpected token')
+  const failure = payload('INVALID_TOOL_ARGUMENTS', 'Tool call "forget": Unexpected token')
   assert.deepEqual(await listener(failure, next), { kind: 'retry' })
   assert.equal(await listener(failure, next), undefined)
 })

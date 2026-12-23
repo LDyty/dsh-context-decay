@@ -27,8 +27,17 @@ export interface ResolvedConfig {
      */
     readonly reservedOutputTokens: number | null;
     readonly defaultContextWindowTokens: number;
-    readonly minSummaryChars: number;
-    readonly maxSummaryChars: number;
+    /**
+     * Minimum characters in a distilled memory. Applies to every forget call.
+     * 中文：一份精炼记忆的最小字符数；每次遗忘调用都适用。
+     */
+    readonly minMemoryChars: number;
+    /**
+     * Maximum characters in a distilled memory for an ordinary forget call.
+     * A forced memory-stack merge replaces this cap with N × 3000 characters.
+     * 中文：普通遗忘调用的精炼记忆字符上限；强制合并记忆栈时改由 N × 3000 控制。
+     */
+    readonly maxMemoryChars: number;
     /**
      * Reject a fold whose first-request miss exceeds this estimate; null disables the guard.
      * 中文：首次请求 miss 超过该估算时拒绝折叠；null 关闭该保护。

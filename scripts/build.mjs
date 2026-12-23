@@ -55,7 +55,7 @@ const local = localTypeScript()
 const harness = local === null ? harnessRoot() : null
 if (local === null && harness === null) {
   console.error(
-    '[context-decay] TypeScript not found. Run `npm install` in this package, '
+    '[context-forgetting] TypeScript not found. Run `npm install` in this package, '
     + 'or set DSH_HARNESS_ROOT to a DSH checkout with node_modules installed.',
   )
   process.exit(1)
@@ -78,7 +78,7 @@ const result = spawnSync(process.execPath, [tsc, ...args], {
 })
 
 if (result.error !== undefined) {
-  console.error(`[context-decay] failed to launch tsc: ${String(result.error)}`)
+  console.error(`[context-forgetting] failed to launch tsc: ${String(result.error)}`)
   process.exit(1)
 }
 process.exit(result.status ?? 1)

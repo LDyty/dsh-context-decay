@@ -99,6 +99,12 @@ export interface NodeRecord {
   readonly tokens: number
   readonly summaryChars: number
   /**
+   * Estimated model-visible text tokens of a memory block, using the
+   * language-aware text heuristic (non-ASCII ≈ 1 token per character).
+   * 中文：精炼记忆块的预计文本 token 数，按区分语言的文本启发式估算（非 ASCII ≈ 每字符 1 token）。
+   */
+  readonly summaryTokens: number
+  /**
    * Whether a summary block's durable text already starts with the summary
    * marker. Old summaries without it receive the marker from the decoration.
    * 中文：摘要块的持久正文是否已经以摘要标记开头；没有标记的旧摘要由装饰层补齐。
@@ -444,7 +450,7 @@ function replaceNode(
   const endIdx = state.nodes.findIndex(node => node.seq === endSeq)
   if (startIdx < 0 || endIdx < 0 || startIdx > endIdx) {
     throw new Error(
-      `context-decay: surface replace at log seq ${event.seq} names range ${startSeq}..${endSeq}, `
+      `context-forgetting: surface replace at log seq ${event.seq} names range ${startSeq}..${endSeq}, `
       + 'which the replayed surface does not contain (corrupt or foreign surface operation)',
     )
   }
@@ -561,6 +567,10 @@ function nodeOf(
   const firstText = message.content.find(block => block.type === 'text')?.text
   const summaryMarker = block && typeof firstText === 'string'
     && firstText.trimStart().startsWith(LEGACY_SUMMARY_ANCHOR_MARKER)
+  const summaryText = message.content
+    .filter(block => block.type === 'text' && typeof block.text === 'string')
+    .map(block => block.text as string)
+    .join('')
   return {
     seq: event.seq,
     left,
@@ -572,6 +582,7 @@ function nodeOf(
     createdAtTurn: state.openTurn,
     tokens: estimateMessageTokens(message),
     summaryChars: block ? textLength(message.content) : 0,
+    summaryTokens: block ? estimateTextTokens(summaryText) : 0,
     summaryMarker,
     topic: typeof source['topic'] === 'string' ? source['topic'] : null,
     toolCalls: message.content.reduce((count, item) => item.type === 'tool-call' ? count + 1 : count, 0),

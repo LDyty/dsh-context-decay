@@ -1,5 +1,5 @@
 /**
- * dsh-context-decay plugin entry.
+ * dsh-context-forgetting plugin entry.
  *
  * Provides the `modelMessageDecoration` service consumed by the local harness
  * patch, registers the compression tool, contributes the Chinese model-facing
@@ -12,7 +12,7 @@
  * `compaction-basic` (and the in-place surface rewriters) so two context
  * reducers never run at once.
  *
- * 中文：dsh-context-decay 插件入口。
+ * 中文：dsh-context-forgetting 插件入口。
  * 提供本地宿主补丁消费的 `modelMessageDecoration` 服务，注册压缩工具，向 system prompt
  * 贡献中文模型可见 guidance，每个 step 最多注入一条极简压力提醒，并把提醒使用的同一份
  * 压力读数提供给侧栏面板（有效窗口 = 总容量 - 输出预留）。
@@ -24,7 +24,7 @@
 import { randomUUID } from 'node:crypto'
 import { AuditWriter, auditPath } from './audit.js'
 import type { AuditRecord } from './audit.js'
-import { allowedCompressionStarts, protectedTurnAnchor } from './blocks.js'
+import { allowedCompressionStarts, memoryStackMergeRequired, protectedTurnAnchor } from './blocks.js'
 import type { CompressionStarts } from './blocks.js'
 import { resolveConfig } from './config.js'
 import type { ResolvedConfig } from './config.js'
@@ -40,21 +40,21 @@ import { registerTools } from './tools.js'
 import type { PressureReading } from './tools.js'
 import { registerContentRoute } from './content.js'
 import type { AgentLike, MessageLike, PluginContextLike, SessionLike, SessionsLike, SessionTitleLike, SystemPromptLike, TokenMeterLike } from './types.js'
-import { planWindow, reservedOutputTokensOf } from './window.js'
+import { windowForSession } from './window.js'
 import type { WindowPlan } from './window.js'
 
-export const name = 'context-decay'
+export const name = 'context-forgetting'
 export const inject = ['tools', 'systemPrompt']
 
 /**
  * Mount one context-decay instance.
- * 中文：挂载一个 context-decay 实例。
+   * 中文：挂载一个 context-forgetting 实例。
  */
 export function apply(ctx: PluginContextLike, config: unknown): void {
   const resolved = resolveConfig(config)
   if (!resolved.enabled) return
   const log = resolved.debug
-    ? (line: string) => { console.log(`[context-decay] ${line}`) }
+    ? (line: string) => { console.log(`[context-forgetting] ${line}`) }
     : () => {}
   const cache = new StateCache()
   const stateOf = (session: SessionLike): DecayState => cache.stateOf(session)
@@ -116,13 +116,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
    * Resolve total capacity, output reservation, and the effective denominator for one session.
    * 中文：为一个 session 解析总容量、输出预留和有效分母。
    */
-  const windowFor = (session: SessionLike): WindowPlan => planWindow({
-    configTotal: resolved.contextWindowTokens,
-    configReserved: resolved.reservedOutputTokens,
-    requestTotal: session.requestContext?.()?.contextWindow,
-    headerReserved: reservedOutputTokensOf(session),
-    fallbackTotal: resolved.defaultContextWindowTokens,
-  })
+  const windowFor = (session: SessionLike): WindowPlan => windowForSession(session, resolved)
   const pressureFor = (session: SessionLike, state: DecayState): PressureReading =>
     readPressure(ctx, windowFor(session), session, state, log, labelOf)
 
@@ -145,6 +139,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
     reason: 'turn-start',
     starts: CompressionStarts,
     turnAnchor: string | null,
+    mergeRequired: boolean,
   ): MessageLike => ({
     id: randomUUID(),
     role: 'user',
@@ -157,6 +152,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
         summaryAnchors: starts.summaries,
         afterLastSummaryAnchor: starts.afterLast,
         protectedTurnAnchor: turnAnchor,
+        mergeRequired,
       }),
     }],
     source: {
@@ -246,7 +242,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
   if (projections !== undefined) {
     ctx.effect(
       () => projections.register(createContextDecayProjection(sessionId => runtimeFor(sessionId))),
-      'context-decay: projection',
+      'context-forgetting: projection',
     )
   }
   // Settled requests and compactions change the current pressure; refresh only
@@ -273,8 +269,8 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
   registerTools(ctx, { config: resolved, stateOf, label: labelOf, log })
 
   const systemPrompt = ctx.get('systemPrompt') as SystemPromptLike | undefined
-  if (systemPrompt === undefined) throw new Error('context-decay: the systemPrompt service is unavailable')
-  ctx.effect(() => systemPrompt.section({ name: 'context-decay:guidance', order: 450, text: GUIDANCE }))
+  if (systemPrompt === undefined) throw new Error('context-forgetting: the systemPrompt service is unavailable')
+  ctx.effect(() => systemPrompt.section({ name: 'context-forgetting:guidance', order: 450, text: GUIDANCE }))
 
   // Retry a malformed tool-call JSON once per step. The provider rejects the
   // whole response before the tool can run; without this retry the session
@@ -327,11 +323,13 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
       const isNewTurn = turn !== null && previousTurn !== turn
       preStepTurns.set(session.id, turn)
       if (turnStartReminderDue(isNewTurn, state.lastReminderTurn === turn, reading.ratio)) {
+        const starts = allowedCompressionStarts(state)
         const message = noticeFor(
           reading,
           'turn-start',
-          allowedCompressionStarts(state),
+          starts,
           protectedTurnAnchor(state, decision.messages ?? []),
+          memoryStackMergeRequired(state, reading.window),
         )
         state.lastReminderTokens = Math.round(reading.tokens)
         state.lastReminderTurn = turn

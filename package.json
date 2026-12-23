@@ -1,15 +1,15 @@
 {
-  "name": "dsh-context-decay",
+  "name": "dsh-context-forgetting",
   "version": "0.1.0",
   "private": true,
-  "description": "面向 DeepSeek Harness 的模型驱动自觉压缩插件：四字符随机锚点池、仅 compress 工具、每轮开始的极简压力提醒、无 drop、无恢复。",
+  "description": "面向 DeepSeek Harness 的模型驱动上下文遗忘插件：四字符随机锚点池、仅 forget 工具、精炼记忆、每轮开始的极简压力提醒、无 drop、无恢复。",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/LDyty/dsh-context-decay.git"
+    "url": "git+https://github.com/LDyty/dsh-context-forgetting.git"
   },
-  "homepage": "https://github.com/LDyty/dsh-context-decay#readme",
+  "homepage": "https://github.com/LDyty/dsh-context-forgetting#readme",
   "bugs": {
-    "url": "https://github.com/LDyty/dsh-context-decay/issues"
+    "url": "https://github.com/LDyty/dsh-context-forgetting/issues"
   },
   "type": "module",
   "main": "./lib/index.js",
@@ -71,9 +71,10 @@
     "dsh",
     "dsh-plugin",
     "cordis",
-    "context-compression",
-    "context-decay",
-    "context-conscious-compression",
+    "context-forgetting",
+    "memory-distillation",
+    "context-management",
+    "prompt-caching",
     "compaction",
     "llm",
     "agent"

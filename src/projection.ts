@@ -4,7 +4,7 @@
  * The projection is a pure fold over committed session events: the same
  * deterministic anchor replay the decorator and tool use, exposed as a compact
  * JSON view. The projection registry drives it on every event and ships the
- * wire view to the browser, where `useProjection('contextDecay')` reads it.
+ * wire view to the browser, where `useProjection('contextForgetting')` reads it.
  *
  * The state must be plain JSON (the projection cache persists and replays it),
  * so every collection in `DecayState` is a plain array or record.
@@ -12,7 +12,7 @@
  * 中文：侧栏可视化用的宿主侧 session projection。
  * projection 是对已提交 session 事件的纯 fold：与 decorator 和 tool 使用同一套
  * 确定性锚点重放，只是暴露成紧凑 JSON 视图。projection registry 在每次事件时驱动它，
- * 并把 wire view 送到浏览器，由 `useProjection('contextDecay')` 读取。
+ * 并把 wire view 送到浏览器，由 `useProjection('contextForgetting')` 读取。
  * 状态必须是普通 JSON（projection cache 会持久化并重放它），所以 `DecayState` 里的
  * 集合都是普通数组或 record。
  */
@@ -27,7 +27,7 @@ import type { SessionEventLike } from './types.js'
  * Bump when the fold semantics or the wire fields change.
  * 中文：fold 语义或 wire 字段变化时递增。
  */
-export const DECAY_PROJECTION_VERSION = 8
+export const DECAY_PROJECTION_VERSION = 9
 
 /**
  * Host-side pressure snapshot shown beside the model-facing reminder.
@@ -208,22 +208,22 @@ function forkState(state: DecayState): DecayState {
  * 中文：在持久 checkpoint 状态用于 seed fold 之前校验它。
  */
 function parseState(value: unknown): DecayState {
-  if (typeof value !== 'object' || value === null) throw new TypeError('context-decay projection：state 不是对象')
+  if (typeof value !== 'object' || value === null) throw new TypeError('context-forgetting projection：state 不是对象')
   const record = value as Record<string, unknown>
   if (!Array.isArray(record['nodes']) || !Array.isArray(record['free'])) {
-    throw new TypeError('context-decay projection：state 缺少 nodes/free')
+    throw new TypeError('context-forgetting projection：state 缺少 nodes/free')
   }
   if (!Array.isArray(record['issued']) || !Array.isArray(record['anchorPool'])) {
-    throw new TypeError('context-decay projection：state 缺少 issued/anchorPool')
+    throw new TypeError('context-forgetting projection：state 缺少 issued/anchorPool')
   }
   if (typeof record['allocated'] !== 'number'
     || typeof record['anchorCounter'] !== 'number'
     || typeof record['anchorSeed'] !== 'string'
     || typeof record['refs'] !== 'object' || record['refs'] === null) {
-    throw new TypeError('context-decay projection：state 缺少 allocated/anchorCounter/anchorSeed/refs')
+    throw new TypeError('context-forgetting projection：state 缺少 allocated/anchorCounter/anchorSeed/refs')
   }
   if (record['sessionId'] !== undefined && typeof record['sessionId'] !== 'string') {
-    throw new TypeError('context-decay projection：state 的 sessionId 不是字符串')
+    throw new TypeError('context-forgetting projection：state 的 sessionId 不是字符串')
   }
   return value as DecayState
 }
@@ -233,10 +233,10 @@ function parseState(value: unknown): DecayState {
  * 中文：wire view 离开宿主前校验它。
  */
 function parseView(value: unknown): ContextDecayView {
-  if (typeof value !== 'object' || value === null) throw new TypeError('context-decay projection：view 不是对象')
+  if (typeof value !== 'object' || value === null) throw new TypeError('context-forgetting projection：view 不是对象')
   const record = value as Record<string, unknown>
   if (!Array.isArray(record['nodes']) || !Array.isArray(record['free'])) {
-    throw new TypeError('context-decay projection：view 缺少 nodes/free')
+    throw new TypeError('context-forgetting projection：view 缺少 nodes/free')
   }
   return value as ContextDecayView
 }
@@ -298,9 +298,9 @@ function viewOf(state: DecayState, runtime: PanelRuntime): ContextDecayView {
 const EMPTY_RUNTIME: PanelRuntime = { pressure: null, reminder: null, request: null }
 
 /**
- * Build the `contextDecay` projection registration.
+ * Build the `contextForgetting` projection registration.
  *
- * 中文：构造 `contextDecay` projection 注册。
+ * 中文：构造 `contextForgetting` projection 注册。
  *
  * @param getRuntime - reads the host-side pressure/reminder/request snapshot for one session id.
  * 中文：读取某个 session id 的宿主侧压力/提醒/请求快照。
@@ -309,7 +309,7 @@ const EMPTY_RUNTIME: PanelRuntime = { pressure: null, reminder: null, request: n
  */
 export function createContextDecayProjection(getRuntime: (sessionId: string) => PanelRuntime) {
   return {
-    key: 'contextDecay',
+    key: 'contextForgetting',
     stateVersion: DECAY_PROJECTION_VERSION,
     stateSchema: { parse: parseState },
     init: (header?: { readonly id: string }) => createState(header === undefined ? undefined : String(header.id)),

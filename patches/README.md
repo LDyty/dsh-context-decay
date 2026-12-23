@@ -36,8 +36,8 @@
 
 ```bash
 cd /path/to/deepseek-harness
-git apply --check /path/to/dsh-context-decay/patches/dsh-model-message-decoration.patch
-git apply /path/to/dsh-context-decay/patches/dsh-model-message-decoration.patch
+git apply --check /path/to/dsh-context-forgetting/patches/dsh-model-message-decoration.patch
+git apply /path/to/dsh-context-forgetting/patches/dsh-model-message-decoration.patch
 pnpm install
 pnpm build
 ```
@@ -45,7 +45,7 @@ pnpm build
 撤销：
 
 ```bash
-git -C /path/to/deepseek-harness apply -R /path/to/dsh-context-decay/patches/dsh-model-message-decoration.patch
+git -C /path/to/deepseek-harness apply -R /path/to/dsh-context-forgetting/patches/dsh-model-message-decoration.patch
 ```
 
 如果 check 失败，说明 checkout 与补丁基线不同；请针对匹配的 DSH 版本 rebase，

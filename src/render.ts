@@ -72,7 +72,7 @@ export function anchorDecorations(state: DecayState, messages: readonly MessageL
     if (entry === undefined) {
       if (message.role === 'user' || message.role === 'assistant' || message.role === 'tool') {
         throw new Error(
-          `context-decay：${message.role} 消息 ${message.id} 没有可重放的 surface 锚点。`
+          `context-forgetting：${message.role} 消息 ${message.id} 没有可重放的 surface 锚点。`
           + '展示层拒绝发送无法从日志重建锚点的模型请求。',
         )
       }

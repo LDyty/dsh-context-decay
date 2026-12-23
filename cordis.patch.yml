@@ -1,9 +1,9 @@
-# Bundle patch for dsh-context-decay.
-# 中文：dsh-context-decay 的组合包 patch。
+# Bundle patch for dsh-context-forgetting.
+# 中文：dsh-context-forgetting 的组合包 patch。
 # 中文：关闭官方自动压缩，但保留手动 `/compact`；原位改写器仍关闭。
 #
-# Installed by `dsh plugin --profile <name> add dsh-context-decay`.
-# 中文：由 `dsh plugin --profile <name> add dsh-context-decay` 安装。
+# Installed by `dsh plugin --profile <name> add dsh-context-forgetting`.
+# 中文：由 `dsh plugin --profile <name> add dsh-context-forgetting` 安装。
 # The automatic compaction policy is disabled; the official backend and its
 # human `/compact` command stay mounted as a manual fallback.
 # 中文：自动压缩策略被关闭；官方后端及其人工 `/compact` 命令保留挂载，作为手动兜底。
@@ -33,5 +33,5 @@
   disabled: true
 
 - insert:
-    - id: context-decay
-      name: dsh-context-decay
+    - id: context-forgetting
+      name: dsh-context-forgetting

@@ -2,7 +2,7 @@
  * Request-level audit sidecar.
  *
  * One JSONL line per decorated conversation request under
- * `$DSH_HOME/context-decay/audit.jsonl`. Each line records what the decoration
+ * `$DSH_HOME/context-forgetting/audit.jsonl`. Each line records what the decoration
  * layer added to that request (message/anchor counts, first/last anchor, live
  * block pairs, estimated anchor cost, decorator identities) — never message
  * text. The session log plus the rule version remains the source of truth; the
@@ -13,7 +13,7 @@
  * request, so `write` swallows and reports errors to the debug log.
  *
  * 中文：请求级审计 sidecar。
- * `$DSH_HOME/context-decay/audit.jsonl` 下每个已装饰会话请求一行 JSONL。每行记录装饰层
+ * `$DSH_HOME/context-forgetting/audit.jsonl` 下每个已装饰会话请求一行 JSONL。每行记录装饰层
  * 给该请求加了什么（消息/锚点数量、首末锚点、live 块配对、锚点成本估算、decorator 身份），
  * 从不记录消息正文。session 日志加规则版本仍是事实来源；sidecar 让每次请求的结果可审计，
  * 不必重跑可能已经变化的规则。
@@ -85,7 +85,7 @@ export const AUDIT_MAX_BYTES = 8 * 1024 * 1024
 export function auditPath(): string {
   const home = process.env['DSH_HOME']?.trim()
   const base = home !== undefined && home.length > 0 ? home : join(homedir(), '.dsh')
-  return join(base, 'context-decay', 'audit.jsonl')
+  return join(base, 'context-forgetting', 'audit.jsonl')
 }
 
 /**

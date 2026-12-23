@@ -17,6 +17,7 @@
  */
 
 import { isRecord } from './state.js'
+import type { ResolvedConfig } from './config.js'
 import type { SessionLike } from './types.js'
 
 /**
@@ -102,6 +103,24 @@ export function planWindow(inputs: WindowInputs): WindowPlan {
     ? 'config'
     : inputs.headerReserved !== null ? 'header' : 'none'
   return { total, reserved, effective: Math.max(1, total - reserved), source, reservationSource }
+}
+
+/**
+ * Resolve the effective window for one live session using the same inputs as
+ * the reminder and panel.
+ * 中文：使用与提醒和面板相同的输入，为当前会话解析有效窗口。
+ */
+export function windowForSession(
+  session: SessionLike,
+  config: Pick<ResolvedConfig, 'contextWindowTokens' | 'reservedOutputTokens' | 'defaultContextWindowTokens'>,
+): WindowPlan {
+  return planWindow({
+    configTotal: config.contextWindowTokens,
+    configReserved: config.reservedOutputTokens,
+    requestTotal: session.requestContext?.()?.contextWindow,
+    headerReserved: reservedOutputTokensOf(session),
+    fallbackTotal: config.defaultContextWindowTokens,
+  })
 }
 
 /**

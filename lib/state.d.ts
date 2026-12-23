@@ -62,6 +62,12 @@ export interface NodeRecord {
     readonly tokens: number;
     readonly summaryChars: number;
     /**
+     * Estimated model-visible text tokens of a memory block, using the
+     * language-aware text heuristic (non-ASCII ≈ 1 token per character).
+     * 中文：精炼记忆块的预计文本 token 数，按区分语言的文本启发式估算（非 ASCII ≈ 每字符 1 token）。
+     */
+    readonly summaryTokens: number;
+    /**
      * Whether a summary block's durable text already starts with the summary
      * marker. Old summaries without it receive the marker from the decoration.
      * 中文：摘要块的持久正文是否已经以摘要标记开头；没有标记的旧摘要由装饰层补齐。

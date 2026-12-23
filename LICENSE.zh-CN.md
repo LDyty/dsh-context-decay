@@ -3,7 +3,7 @@
 > 本文件是 [LICENSE](LICENSE) 的非官方中文参考译本，不具法律效力；如有冲突，
 > 以英文原文为准。
 
-版权所有 (c) dsh-context-decay contributors
+版权所有 (c) dsh-context-forgetting contributors
 
 特此免费授予任何获得本软件及相关文档文件（“软件”）副本的人，不受限制地处理
 本软件，包括但不限于使用、复制、修改、合并、发布、分发、再许可和/或销售本软件
