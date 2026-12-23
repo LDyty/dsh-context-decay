@@ -18,6 +18,7 @@ function foldProjection(events, sessionId) {
 }
 
 test('the projection view matches the replay after appends and a fold', () => {
+  assert.equal(contextDecayProjection.key, 'contextForgetting')
   const session = longConversation(2)
   let state = foldProjection(session.snapshotEvents(), session.id)
   let view = contextDecayProjection.wire.view(state)
