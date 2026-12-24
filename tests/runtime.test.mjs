@@ -76,7 +76,7 @@ test('new turns remind only at or above 10% effective pressure', async () => {
   assert.equal(first.messages[0].source.reason, 'turn-start')
   assert.equal(
     first.messages[0].content[0].text,
-    'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。',
+    'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘从from锚点开始的历史。',
   )
 
   const sameTurn = await preStep(listeners, session)
@@ -186,7 +186,7 @@ test('memory-only history names its last S# block as the inclusive end', async (
   assert.doesNotMatch(text, /之前的历史|锚点的内容不属于历史/)
 })
 
-test('an unanchorable final message falls back to a scope-less forgetting sentence', async () => {
+test('an unanchorable final message falls back to an open-ended from-anchor sentence', async () => {
   const session = new FakeSession({ contextWindow: 60_000 })
   session.turnStart()
   const user = session.user('run the tool')
@@ -206,7 +206,7 @@ test('an unanchorable final message falls back to a scope-less forgetting senten
   const text = result.messages[0].content[0].text
   assert.equal(
     text,
-    'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。'
+    'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘从from锚点开始的历史。'
       + `from只能选择${formatAnchor(firstNode.left, 'F')}锚点。`,
   )
   assert.doesNotMatch(text, /从from锚点到/)

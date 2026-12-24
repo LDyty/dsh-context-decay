@@ -52,12 +52,12 @@ test('tiers are based on used tokens, not the effective-window ratio', () => {
 })
 
 test('the reminder is a short new-turn prompt with no token or tier detail', () => {
-  const base = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。'
+  const base = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘从from锚点开始的历史。'
   const text = reminderText({ tokens: 108_000, window: WINDOW, ratio: 108_000 / WINDOW })
   assert.equal(text, base)
   assert.match(text, /forget工具只能在每回合的第一次工具或命令调用时调用/)
-  assert.match(text, /必须先考虑是否立即遗忘历史/)
-  assert.doesNotMatch(text, /compress|自觉压缩|摘要|压缩|spans|锚点|请|token|百分比|普通|长上下文|低效区/)
+  assert.match(text, /必须先考虑是否立即遗忘从from锚点开始的历史/)
+  assert.doesNotMatch(text, /compress|自觉压缩|摘要|压缩|spans|请|token|百分比|普通|长上下文|低效区|⟦/)
   assert.equal(
     reminderText({ tokens: 300_000, window: WINDOW, ratio: 300_000 / WINDOW }),
     base,
@@ -130,7 +130,7 @@ test('the reminder can name a memory block as the inclusive history end', () => 
 })
 
 test('above 85% effective context the reminder requires one forgetting', () => {
-  const base = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。'
+  const base = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘从from锚点开始的历史。'
   const below = reminderText({ tokens: 300_000, window: WINDOW, ratio: 300_000 / WINDOW })
   assert.equal(below, base)
   assert.doesNotMatch(below, /有效窗口已大于85%/)
@@ -143,12 +143,15 @@ test('above 85% effective context the reminder requires one forgetting', () => {
     base,
   )
   const above = reminderText({ tokens: 700_000, window: WINDOW, ratio: 700_000 / WINDOW })
-  assert.equal(above, '有效窗口已大于85%，必须先遗忘一次再继续做事。')
-  assert.doesNotMatch(above, /锚点|from/)
+  assert.equal(
+    above,
+    '有效窗口已大于85%，必须先遗忘一次再继续做事。遗忘从from锚点开始的历史。',
+  )
+  assert.doesNotMatch(above, /从from锚点到/)
 })
 
 test('the reminder appends the ordinary memory-stack start constraint', () => {
-  const base = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。'
+  const base = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘从from锚点开始的历史。'
   const next = formatAnchor('c9d1', 'F')
   assert.equal(
     reminderText({
@@ -188,7 +191,7 @@ test('the reminder appends the ordinary memory-stack start constraint', () => {
       summaryAnchors: ['a8c5'],
       afterLastSummaryAnchor: 'c9d1',
     }),
-    `有效窗口已大于85%，必须先遗忘一次再继续做事。from只能选择S#锚点或${next}锚点。`,
+    `有效窗口已大于85%，必须先遗忘一次再继续做事。遗忘从from锚点开始的历史。from只能选择S#锚点或${next}锚点。`,
   )
 })
 
@@ -245,7 +248,7 @@ test('a folded notice restores the last reminder from the session log', () => {
     role: 'user',
     content: [{
       type: 'text',
-      text: 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。',
+      text: 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘从from锚点开始的历史。',
     }],
     source: { kind: 'context-decay', form: 'notice', atTokens: 1234, ratio: 0.0017 },
   }, { surfaceOp: 'append' })

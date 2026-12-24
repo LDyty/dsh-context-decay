@@ -200,10 +200,10 @@ export function reminderText(input: ReminderInput): string {
     ? null
     : formatAnchor(end.anchor, end.kind)
   const scope = anchor === null
-    ? ''
+    ? '遗忘从from锚点开始的历史。'
     : `遗忘从from锚点到${anchor}的历史。`
   const text = input.ratio <= HIGH_PRESSURE_RATIO
-    ? `${lead}${scope === '' ? '遗忘历史。' : scope}`
+    ? `${lead}${scope}`
     : `有效窗口已大于85%，必须先遗忘一次再继续做事。${scope}`
   const oldestMemory = input.summaryAnchors?.[0]
   if (input.mergeRequired === true && oldestMemory !== undefined) {
