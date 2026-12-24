@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FakeSession, compressRange, foldSession, longConversation, tailSession } from './helpers.mjs'
+import { FakeSession, compressRange, foldSession, hostCompactRange, longConversation, tailSession } from './helpers.mjs'
+import { allowedCompressionStarts, historyEndAnchor } from '../lib/blocks.js'
+import { reminderText } from '../lib/prompt.js'
 import {
   estimateBlockTokens,
   estimateMessageTokens,
@@ -13,6 +15,22 @@ import {
 
 function visible(state) {
   return state.nodes.filter(node => node.left !== null)
+}
+
+function closedHistory() {
+  const session = new FakeSession()
+  session.turnStart()
+  session.system('You are a test agent.')
+  session.stepStart()
+  session.user('first question')
+  session.assistant({ text: 'first answer' })
+  session.endTurn()
+  session.turnStart()
+  session.stepStart()
+  session.user('second question')
+  session.assistant({ text: 'second answer' })
+  session.endTurn()
+  return session
 }
 
 test('appends allocate distinct anchors and skip non-addressable nodes', () => {
@@ -184,6 +202,75 @@ test('a tool result can be the final message of a completed turn', () => {
   assert.equal(last.size, 1)
   const node = state.nodes.find(candidate => last.has(candidate.seq))
   assert.equal(node?.role, 'tool')
+})
+
+test('an official compaction checkpoint replays as an S# memory block', () => {
+  const session = closedHistory()
+  const initial = foldSession(session)
+  const nodes = visible(initial)
+  hostCompactRange(session, nodes[0].seq, nodes.at(-1).seq, 'host checkpoint summary')
+  const state = foldSession(session)
+  const block = state.nodes.find(node => node.block)
+  assert.ok(block)
+  assert.equal(block.left, nodes[0].left)
+  assert.equal(block.right, null)
+  assert.equal(block.tier, 1)
+  assert.equal(block.appended, false)
+  assert.equal(visibleAnchorKindOf(block, turnFirstAnchorSeqs(state), turnLastAnchorSeqs(state)), 'S')
+  const starts = allowedCompressionStarts(state)
+  assert.deepEqual(starts.summaries, [block.left])
+  assert.equal(starts.afterLast, null)
+  assert.equal(historyEndAnchor(state)?.kind, 'S')
+  const reminder = reminderText({
+    tokens: 1_000,
+    window: 100_000,
+    ratio: 0.1,
+    summaryAnchors: starts.summaries,
+    afterLastSummaryAnchor: starts.afterLast,
+    historyEndAnchor: historyEndAnchor(state),
+  })
+  assert.match(reminder, new RegExp(`到⟦S#${block.left}⟧的历史。`))
+  assert.doesNotMatch(reminder, /⟦F#/)
+})
+
+test('an official checkpoint over a previous memory block keeps its anchor and increments the tier', () => {
+  const session = closedHistory()
+  let state = foldSession(session)
+  const nodes = visible(state)
+  compressRange(session, nodes[0].seq, nodes[1].seq, 'plugin memory block')
+  state = foldSession(session)
+  const block = state.nodes.find(node => node.block)
+  assert.ok(block)
+  const remaining = visible(state).filter(node => node.seq !== block.seq)
+  hostCompactRange(session, block.seq, remaining.at(-1).seq, 'host checkpoint merge')
+  state = foldSession(session)
+  const blocks = state.nodes.filter(node => node.block)
+  assert.equal(blocks.length, 1)
+  assert.equal(blocks[0].left, block.left)
+  assert.equal(blocks[0].tier, 2)
+  assert.equal(blocks[0].appended, false)
+  assert.equal(visibleAnchorKindOf(blocks[0], turnFirstAnchorSeqs(state), turnLastAnchorSeqs(state)), 'S')
+})
+
+test('a host checkpoint whose replaced range has no addressable node still gets an S# anchor', () => {
+  const session = new FakeSession()
+  session.turnStart()
+  session.system('You are a test agent.')
+  session.stepStart()
+  session.assistant({ text: '' })
+  session.endTurn()
+  const initial = foldSession(session)
+  const target = initial.nodes.find(node => node.role === 'assistant')
+  assert.ok(target)
+  assert.equal(target.left, null)
+  hostCompactRange(session, target.seq, target.seq, 'host checkpoint over unaddressable history')
+  const state = foldSession(session)
+  const block = state.nodes.find(node => node.block)
+  assert.ok(block)
+  assert.ok(block.left)
+  assert.equal(block.tier, 1)
+  assert.equal(block.right, null)
+  assert.equal(historyEndAnchor(state)?.kind, 'S')
 })
 
 test('observedMessageOf reads user messages directly and wrapped messages from data.message', () => {

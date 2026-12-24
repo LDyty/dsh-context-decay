@@ -211,6 +211,43 @@ export function compressRange(session, startSeq, endSeq, summary, { tier = 1, so
 }
 
 /**
+ * Append one official host compaction transaction over a surface range.
+ * Mirrors what `/compact` (compaction-basic) writes: a standalone bracket, a
+ * compaction/summary event, and a `compact-checkpoint` user message replacing
+ * the selected span. The replay fold should turn that checkpoint into an S#
+ * memory block instead of an ordinary node.
+ * 中文：在一个 surface 范围上追加一次官方宿主压缩事务，复刻 `/compact`
+ * （compaction-basic）写入的内容：独立括号、compaction/summary 事件，以及替换
+ * 所选范围的 `compact-checkpoint` user 消息。replay 应把这个 checkpoint 变成
+ * S# 记忆块，而不是普通节点。
+ */
+export function hostCompactRange(session, startSeq, endSeq, summary = 'host checkpoint summary') {
+  const compactionId = `host-${nextId('c')}`
+  session.append('compaction/start', { compactionId, turn: null })
+  const summaryEvent = session.append('compaction/summary', {
+    compactionId,
+    summary: [{ type: 'text', text: summary }],
+    shadowedRange: { start: startSeq, end: endSeq },
+    shadowedSeqs: [startSeq, endSeq],
+    shadowedTokenCount: 10,
+    provider: 'test-provider',
+    model: 'test-model',
+  })
+  const message = {
+    id: nextId('checkpoint'),
+    role: 'user',
+    content: [{ type: 'text', text: summary }],
+    source: { kind: 'compact-checkpoint', compactionId },
+  }
+  session.append('user/message', message, {
+    surfaceOp: { op: 'replace', startSeq, endSeq },
+    sourceEventSeqs: [summaryEvent.seq, startSeq, endSeq],
+  })
+  session.append('compaction/end', { compactionId, turn: null })
+  return message
+}
+
+/**
  * Build a completed-turn history with `blocks` live distilled-memory blocks
  * before the protected current turn, plus one completed turn of raw history
  * after the last memory. Each block uses `blockChars` repeated CJK characters.

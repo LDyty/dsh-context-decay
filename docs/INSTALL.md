@@ -116,8 +116,9 @@ dsh plugin --profile web-forgetting add ./dsh-context-forgetting-0.1.0.tgz
 - 在存在对应行时关闭 `tool-result-pruner`、`image-offload`；
 - 插入 `context-forgetting`。
 
-`/compact` 是手动宿主兜底：它写官方 checkpoint，不是本插件的精炼记忆块；插件的面板和
-锚点 replay 会把它当普通历史。只在会话已经大到无法正常请求时使用。
+`/compact` 是手动宿主兜底：它写官方 `compact-checkpoint`；插件的 replay 会把该 checkpoint
+作为 S# 精炼记忆块接入锚点栈，后续 `forget` 可以继续合并它。只在会话已经大到无法正常
+请求时使用。
 
 如果 profile 没有其中某个可选行，安装前从 `cordis.patch.yml` 删除对应块；patch 指向不存在的 row 可能在组合阶段失败。
 

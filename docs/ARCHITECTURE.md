@@ -146,11 +146,11 @@ GUIDANCE 说明每回合的第一次工具或命令调用时，就是你可以�
 
 系统提示词与 `forget` 工具 schema 承载稳定的类型表、截止规则与精炼记忆契约，不随压力阈值变化；10%/80% 阈值由运行时提醒表达，15% 与 N×3000 由提醒的合并句和工具校验表达。单段范围是连续后缀，不再有“中间 gap”或多个 span 的规则。
 
-bundle patch 保留官方后端但设置 `auto: false`，并保留 `/compact` 命令。手动 `/compact` 写官方 checkpoint；replay 把它当普通历史，不是本插件的 memory 块。它是应急的宿主兜底，不是一个额外的 tier。
+bundle patch 保留官方后端但设置 `auto: false`，并保留 `/compact` 命令。手动 `/compact` 写官方 `compact-checkpoint`；replay 会把它识别为 S# 精炼记忆块，保留或分配锚点、按被遮蔽记忆块递增 tier，并在超出记忆栈时参与合并。它仍由官方 summarizer 生成摘要，是应急的宿主兜底，不是另一套独立的上下文块。
 
 ## 7. 投影、面板与审计
 
-`src/projection.ts` 注册 `contextForgetting` session projection（版本 10），把按 session 隔离的宿主运行时快照（压力、提醒、请求）与 replay 的锚点账本合并。checkpoint 记录所属 session id，所以每个面板只读自己 session 的运行时事实；恢复会话在首次读取时自动补齐。投影键与版本变更会让旧缓存重新 fold。
+`src/projection.ts` 注册 `contextForgetting` session projection（版本 11），把按 session 隔离的宿主运行时快照（压力、提醒、请求）与 replay 的锚点账本合并。checkpoint 记录所属 session id，所以每个面板只读自己 session 的运行时事实；恢复会话在首次读取时自动补齐。投影键与版本变更会让旧缓存重新 fold。
 
 客户端面板读取该投影，不依赖内置 context pressure 组件。锚点空间把 replay 的 surface 顺序反转渲染：上下文中最新节点在最上面，最早节点在最下面。面板显示：
 
@@ -184,6 +184,7 @@ bundle patch 保留官方后端但设置 `auto: false`，并保留 `/compact` �
   同一会话的 live 左锚点不重复；共享右边界按引用计数保留；
   当前回合永不被遗忘；需要时保留无锚点前缀并收窄 span；
   历史末条 F# 只在 `turn/end` 折叠后出现；提醒终点（F# 或 S#）包含在遗忘区间内，遗忘后回收，除非它同时就是 `from`；
+  宿主 `compact-checkpoint` 和 `forget` 摘要都 replay 为 S# 记忆块，共用同一套锚点、tier 与回收池；checkpoint 覆盖的区间没有可复用锚点时分配新锚点；
   一个 tool call 和它的全部结果必须在同一 span；
   普通遗忘起点位于精炼记忆栈边界：任一 `S#` 记忆锚点，或最后一个精炼记忆后第一个可用 `F#` 锚点；超过 15% 时仅最早可用 `S#` 锚点；
   span 互不重叠，按身份解析；

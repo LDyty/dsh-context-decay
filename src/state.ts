@@ -1,5 +1,5 @@
 /**
- * Deterministic replay of the Session surface into anchors and summary blocks.
+ * Deterministic replay of the Session surface into anchors and memory blocks.
  *
  * The presentation layer never stores anchor handles in the session format:
  * every live anchor is a pure function of the committed surface operations
@@ -8,7 +8,8 @@
  * interior handles return to the free list and may be reused by newer messages,
  * while shared left/right boundaries stay refcounted.
  *
- * 中文：把 Session surface 确定性重放成锚点和摘要块。
+ * 中文：把 Session surface 确定性重放成锚点和精炼记忆块（`forget` 摘要与宿主
+ * `/compact` checkpoint 共用）。
  * 展示层从不把锚点句柄写进 session 格式：每个 live 锚点都是已提交 surface 操作
  * （append / replace）加上由持久 session id 种子的确定性锚点池的纯函数。锚点是 4 位
  * 句柄，不是计数；被压缩区间内部的句柄回到 free list，可被更新的消息复用，共享的
@@ -50,6 +51,20 @@ export function observedMessageOf(event: SessionEventLike): ObservedMessage | nu
 }
 
 /**
+ * Whether a replacement message is a memory block rather than ordinary history.
+ * `forget` writes `context-decay`/`summary`; the host's manual `/compact` writes
+ * `compact-checkpoint`. Treating both as blocks keeps one S# stack and one
+ * anchor replay for the two compaction paths.
+ * 中文：替换消息是否是精炼记忆块而不是普通历史。`forget` 写 `context-decay`/`summary`，
+ * 宿主手动 `/compact` 写 `compact-checkpoint`。两者都按记忆块处理，让两条压缩路径共用
+ * 同一套 S# 栈和锚点 replay。
+ */
+function isMemoryBlockSource(source: Readonly<Record<string, unknown>>): boolean {
+  return (source['kind'] === 'context-decay' && source['form'] === 'summary')
+    || source['kind'] === 'compact-checkpoint'
+}
+
+/**
  * Whether a message can carry an anchor without breaking durable replay metadata.
  * 中文：一条消息能否携带锚点而不破坏持久 replay 元数据。
  */
@@ -86,8 +101,9 @@ export interface NodeRecord {
   readonly messageId: string | null
   readonly role: string | null
   /**
-   * Whether this node is a context-decay summary block.
-   * 中文：这个节点是否是 context-decay 摘要块。
+   * Whether this node is a memory block (a `forget` summary or a host
+   * compaction checkpoint) rather than ordinary history.
+   * 中文：这个节点是否是精炼记忆块（`forget` 摘要或宿主压缩 checkpoint），而不是普通历史。
    */
   readonly block: boolean
   /**
@@ -500,18 +516,27 @@ function replaceNode(
   }
   const shadowed = state.nodes.slice(startIdx, endIdx + 1)
   const source = isRecord(message.source) ? message.source : {}
-  const summary = source['kind'] === 'context-decay' && source['form'] === 'summary'
+  const summary = isMemoryBlockSource(source)
   const anchorable = derivesMessage(message) && isAnchorable(message)
   const firstAnchorable = shadowed.find(node => node.left !== null)
   const firstLeft = firstAnchorable?.left ?? null
   let replacement: NodeRecord
-  if (summary && anchorable && firstLeft !== null) {
-    const last = shadowed[shadowed.length - 1]
-    const right = last !== undefined && last.block ? last.right : nextAnchorableLeft(state.nodes, endIdx + 1)
-    const innerTier = shadowed.reduce((max, node) => node.block ? Math.max(max, node.tier) : max, 0)
-    replacement = nodeOf(state, event, message, firstLeft, true, right, innerTier + 1, false)
-    state.blocksCreated += 1
-    closeTailBlocksBefore(state, startIdx, firstLeft)
+  if (summary && anchorable) {
+    // A host checkpoint can replace a range whose first nodes carry no handle;
+    // allocate one so the checkpoint is still an S#-addressable memory block.
+    // 中文：宿主 checkpoint 可能替换掉开头节点都没有句柄的区间；重新分配句柄，
+    // 让 checkpoint 仍可作为 S# 记忆块被寻址。
+    const left = firstLeft ?? (source['kind'] === 'compact-checkpoint' ? allocateAnchor(state) : null)
+    if (left === null) {
+      replacement = invisibleNode(state, event, message, false)
+    } else {
+      const last = shadowed[shadowed.length - 1]
+      const right = last !== undefined && last.block ? last.right : nextAnchorableLeft(state.nodes, endIdx + 1)
+      const innerTier = shadowed.reduce((max, node) => node.block ? Math.max(max, node.tier) : max, 0)
+      replacement = nodeOf(state, event, message, left, true, right, innerTier + 1, false)
+      state.blocksCreated += 1
+      closeTailBlocksBefore(state, startIdx, left)
+    }
   } else if (anchorable && firstLeft !== null) {
     // In-place content rewrite (tool-result pruning, image offload, …): keep the slot.
     // 中文：原地改写内容（tool result 裁剪、图片 offload 等）：保留原来的位置槽。

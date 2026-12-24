@@ -1,5 +1,5 @@
 /**
- * Deterministic replay of the Session surface into anchors and summary blocks.
+ * Deterministic replay of the Session surface into anchors and memory blocks.
  *
  * The presentation layer never stores anchor handles in the session format:
  * every live anchor is a pure function of the committed surface operations
@@ -8,7 +8,8 @@
  * interior handles return to the free list and may be reused by newer messages,
  * while shared left/right boundaries stay refcounted.
  *
- * 中文：把 Session surface 确定性重放成锚点和摘要块。
+ * 中文：把 Session surface 确定性重放成锚点和精炼记忆块（`forget` 摘要与宿主
+ * `/compact` checkpoint 共用）。
  * 展示层从不把锚点句柄写进 session 格式：每个 live 锚点都是已提交 surface 操作
  * （append / replace）加上由持久 session id 种子的确定性锚点池的纯函数。锚点是 4 位
  * 句柄，不是计数；被压缩区间内部的句柄回到 free list，可被更新的消息复用，共享的
@@ -49,8 +50,9 @@ export interface NodeRecord {
     readonly messageId: string | null;
     readonly role: string | null;
     /**
-     * Whether this node is a context-decay summary block.
-     * 中文：这个节点是否是 context-decay 摘要块。
+     * Whether this node is a memory block (a `forget` summary or a host
+     * compaction checkpoint) rather than ordinary history.
+     * 中文：这个节点是否是精炼记忆块（`forget` 摘要或宿主压缩 checkpoint），而不是普通历史。
      */
     readonly block: boolean;
     /**
