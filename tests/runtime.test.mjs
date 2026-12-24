@@ -9,7 +9,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FakeSession, foldSession, memoryStackedSession } from './helpers.mjs'
+import { FakeSession, compressRange, foldSession, memoryStackedSession } from './helpers.mjs'
 import { formatAnchor } from '../lib/anchor.js'
 import { apply } from '../lib/index.js'
 
@@ -88,8 +88,12 @@ test('new turns remind only at or above 10% effective pressure', async () => {
   assert.equal(nextTurn.messages[0].source.reason, 'turn-start')
 })
 
-test('a claimed user message predicts the anchor used by the turn-start reminder', async () => {
+test('the reminder names the previous turn final message as the inclusive end, not the claimed current message', async () => {
   const session = new FakeSession({ contextWindow: 60_000 })
+  session.turnStart()
+  session.user('previous question')
+  const previous = session.assistant({ text: 'previous answer' })
+  session.endTurn()
   session.turnStart()
   const measurements = { [session.id]: 6_000 }
   const { ctx, listeners } = fakeContext([session], measurements)
@@ -106,6 +110,12 @@ test('a claimed user message predicts the anchor used by the turn-start reminder
   assert.ok(notice !== undefined)
   assert.equal(notice.source.plugin, 'context-forgetting')
   const text = notice.content[0].text
+  const before = foldSession(session)
+  const previousNode = before.nodes.find(node => node.messageId === previous.id)
+  assert.ok(previousNode !== undefined && previousNode.left !== null)
+  assert.ok(text.includes(`遗忘从from锚点到${formatAnchor(previousNode.left, 'F')}的历史。`))
+  assert.doesNotMatch(text, /之前的历史|锚点的内容不属于历史/)
+
   session.user('a message claimed before it is appended')
   const state = foldSession(session)
   const current = state.nodes.find(node => node.appended
@@ -113,17 +123,13 @@ test('a claimed user message predicts the anchor used by the turn-start reminder
     && node.role === 'user'
     && node.left !== null)
   assert.ok(current !== undefined && current.left !== null)
-  assert.ok(
-    text.includes(
-      `遗忘从from锚点到${formatAnchor(current.left, 'F')}之前的历史（${formatAnchor(current.left, 'F')}锚点的内容不属于历史）。`,
-    ),
-  )
+  assert.ok(!text.includes(formatAnchor(current.left, 'F')))
 })
 
 test('above 85% effective context the reminder requires one compression', async () => {
   const session = new FakeSession({ contextWindow: 792_576 })
   session.turnStart()
-  session.user('first question')
+  const first = session.user('first question')
   session.endTurn()
   session.turnStart()
   session.user('second question')
@@ -135,20 +141,75 @@ test('above 85% effective context the reminder requires one compression', async 
   assert.equal(result.messages.length, 1)
   const text = result.messages[0].content[0].text
   const state = foldSession(session)
-  const first = state.nodes.find(node => node.left !== null
-    && (node.block || node.role === 'user' || node.role === 'assistant'))
-  assert.ok(first !== undefined && first.left !== null)
-  const currentTurn = state.nodes.find(node => node.appended
-    && node.createdAtTurn === state.openTurn
-    && node.left !== null)
-  assert.ok(currentTurn !== undefined && currentTurn.left !== null)
+  const firstNode = state.nodes.find(node => node.messageId === first.id)
+  assert.ok(firstNode !== undefined && firstNode.left !== null)
   assert.equal(
     text,
     '有效窗口已大于85%，必须先遗忘一次再继续做事。'
-      + `遗忘从from锚点到${formatAnchor(currentTurn.left, 'F')}之前的历史（${formatAnchor(currentTurn.left, 'F')}锚点的内容不属于历史）。`
-      + `from只能选择${formatAnchor(first.left, 'F')}锚点。`,
+      + `遗忘从from锚点到${formatAnchor(firstNode.left, 'F')}的历史。`
+      + `from只能选择${formatAnchor(firstNode.left, 'F')}锚点。`,
   )
-  assert.doesNotMatch(text, /摘要锚点/)
+  assert.doesNotMatch(text, /之前的历史|内容不属于历史|摘要锚点/)
+})
+
+test('memory-only history names its last S# block as the inclusive end', async () => {
+  const session = new FakeSession({ contextWindow: 60_000 })
+  session.turnStart()
+  session.user('old question one')
+  session.assistant({ text: 'old answer one' })
+  session.endTurn()
+  session.turnStart()
+  session.user('old question two')
+  session.assistant({ text: 'old answer two' })
+  session.endTurn()
+  const oldNodes = foldSession(session).nodes.filter(node => node.left !== null && !node.block)
+  assert.equal(oldNodes.length, 4)
+  compressRange(session, oldNodes[0].seq, oldNodes[1].seq, 'First old memory block with enough detail to survive.')
+  compressRange(session, oldNodes[2].seq, oldNodes[3].seq, 'Second old memory block with enough detail to survive.')
+  session.turnStart()
+  session.stepStart()
+  session.user('current question')
+  const measurements = { [session.id]: 6_000 }
+  const { ctx, listeners } = fakeContext([session], measurements)
+  apply(ctx, {})
+
+  const state = foldSession(session)
+  const blocks = state.nodes.filter(node => node.block)
+  assert.equal(blocks.length, 2)
+  const lastBlock = blocks.at(-1)
+  assert.ok(lastBlock !== undefined && lastBlock.left !== null)
+  const result = await preStep(listeners, session)
+  assert.equal(result.messages.length, 1)
+  const text = result.messages[0].content[0].text
+  assert.ok(text.includes(`遗忘从from锚点到${formatAnchor(lastBlock.left, 'S')}的历史。`))
+  assert.ok(text.includes('from只能选择S#锚点。'))
+  assert.doesNotMatch(text, /之前的历史|锚点的内容不属于历史/)
+})
+
+test('an unanchorable final message falls back to a scope-less forgetting sentence', async () => {
+  const session = new FakeSession({ contextWindow: 60_000 })
+  session.turnStart()
+  const user = session.user('run the tool')
+  session.assistant({ toolCalls: [{ id: 'call-1', name: 'read' }] })
+  session.endTurn()
+  session.turnStart()
+  session.user('current question')
+  const measurements = { [session.id]: 6_000 }
+  const { ctx, listeners } = fakeContext([session], measurements)
+  apply(ctx, {})
+
+  const state = foldSession(session)
+  const firstNode = state.nodes.find(node => node.messageId === user.id)
+  assert.ok(firstNode !== undefined && firstNode.left !== null)
+  const result = await preStep(listeners, session)
+  assert.equal(result.messages.length, 1)
+  const text = result.messages[0].content[0].text
+  assert.equal(
+    text,
+    'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘历史。'
+      + `from只能选择${formatAnchor(firstNode.left, 'F')}锚点。`,
+  )
+  assert.doesNotMatch(text, /从from锚点到/)
 })
 
 test('the turn-start reminder switches to oldest-memory-only above 15% of the effective window', async () => {

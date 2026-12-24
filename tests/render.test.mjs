@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { FakeSession, compressRange, foldSession, longConversation, tailSession } from './helpers.mjs'
-import { observedMessageOf } from '../lib/state.js'
+import { observedMessageOf, turnFirstAnchorSeqs, turnLastAnchorSeqs } from '../lib/state.js'
 import { anchorDecorations, applyDecoration, decorationOverheadTokens, mergeDecorations } from '../lib/render.js'
 
 /**
@@ -33,30 +33,33 @@ export function decorate(session) {
   }
 }
 
-test('turn-first messages get F anchors and internal-only handles stay hidden', () => {
+test('turn-first and completed-turn-final messages get F anchors and internal-only handles stay hidden', () => {
   const session = longConversation(2)
   const { texts, decorations, state } = decorate(session)
   const anchors = texts
     .map(text => text.match(/^⟦F#([a-z0-9]{4})⟧ /)?.[1])
     .filter(anchor => anchor !== undefined)
-  assert.equal(anchors.length, 3)
+  const firstSeqs = turnFirstAnchorSeqs(state)
+  const lastSeqs = turnLastAnchorSeqs(state)
+  const expected = state.nodes
+    .filter(node => node.left !== null && !node.block && (firstSeqs.has(node.seq) || lastSeqs.has(node.seq)))
+    .map(node => node.left)
+  assert.equal(anchors.length, 5)
   assert.equal(new Set(anchors).size, anchors.length)
-  const firstByTurn = new Map()
-  for (const node of state.nodes) {
-    if (!node.appended || node.createdAtTurn === null || node.left === null) continue
-    if (!firstByTurn.has(node.createdAtTurn)) firstByTurn.set(node.createdAtTurn, node.left)
-  }
-  assert.deepEqual(anchors, [...firstByTurn.values()])
+  assert.deepEqual(anchors, expected)
+  assert.equal(lastSeqs.size, 2)
+  // completed turn finals are F; the open turn's final (tool-call-only) message is not
+  // 中文：已结束回合的末条消息是 F；当前未结束回合的末条（仅 tool-call）不是
   assert.equal(texts.length, 6)
-  assert.match(texts[1], /^assistant answer 0/)
-  assert.equal(decorations[1], undefined)
-  // the tool-call-only current-turn assistant has no anchor
-  // 中文：只有 tool-call 的当前回合 assistant 没有锚点
+  assert.match(texts[1], /^⟦F#[a-z0-9]{4}⟧ assistant answer 0/)
+  assert.match(texts[3], /^⟦F#[a-z0-9]{4}⟧ assistant answer 1/)
+  assert.ok(decorations[1]?.prefix)
+  assert.ok(decorations[3]?.prefix)
   assert.equal(texts.at(-1), '')
   assert.equal(decorations.at(-1), undefined)
 })
 
-test('other selectable messages and tool results render without anchors', () => {
+test('tool results and mid-turn messages stay unanchored while a completed turn final gets F', () => {
   const session = new FakeSession()
   session.turnStart()
   session.user('read the file')
@@ -68,9 +71,24 @@ test('other selectable messages and tool results render without anchors', () => 
   assert.match(texts[0], /^⟦F#[a-z0-9]{4}⟧ /)
   assert.equal(texts[1], '')
   assert.equal(texts[2], 'file contents')
-  assert.equal(texts[3], 'done')
+  assert.match(texts[3], /^⟦F#[a-z0-9]{4}⟧ done$/)
+  assert.equal(decorations[1], undefined)
   assert.equal(decorations[2], undefined)
-  assert.equal(decorations[3], undefined)
+  assert.ok(decorations[3]?.prefix)
+})
+
+test('the current open turn has no end anchor until turn/end', () => {
+  const session = new FakeSession()
+  session.turnStart()
+  session.user('question')
+  session.assistant({ text: 'answer' })
+  const before = decorate(session)
+  assert.equal(before.texts[1], 'answer')
+  assert.equal(before.decorations[1], undefined)
+  session.endTurn()
+  const after = decorate(session)
+  assert.match(after.texts[1], /^⟦F#[a-z0-9]{4}⟧ answer$/)
+  assert.ok(after.decorations[1]?.prefix)
 })
 
 test('a turn-first assistant message is decorated in place without changing block count', () => {
@@ -158,18 +176,19 @@ test('a legacy stored summary marker is stripped by decoration', () => {
 test('visible anchor prefixes are priced and hidden handles add nothing', () => {
   const session = longConversation(1)
   const state = foldSession(session)
-  // Two turn-first messages; `⟦F#a8c5⟧ ` has 2 non-ASCII and 6 ASCII chars = 4 tokens each.
-  // 中文：两条回合首条消息；`⟦F#a8c5⟧ ` 有 2 个非 ASCII、6 个 ASCII 字符 = 各 4 token。
-  assert.equal(decorationOverheadTokens(state), 8)
+  // Three visible prefixes: completed turn first + final, current turn first.
+  // `⟦F#a8c5⟧ ` has 2 non-ASCII and 6 ASCII chars = 4 tokens each.
+  // 中文：三个可见前缀：已结束回合首条+末条、当前回合首条；每个前缀 4 token。
+  assert.equal(decorationOverheadTokens(state), 12)
 
   const folded = longConversation(2)
   const before = foldSession(folded)
   const nodes = before.nodes.filter(node => node.left !== null)
   compressRange(folded, nodes[0].seq, nodes[1].seq, 'Summary priced with its prefix but no rendered suffix here.')
   const after = foldSession(folded)
-  // summary block + two surviving turn-first messages = 3 visible prefixes
-  // 中文：摘要块 + 两条存活回合首条消息 = 3 个可见前缀
-  assert.equal(decorationOverheadTokens(after), 12)
+  // summary block + turn2 first/final + current turn first = 4 visible prefixes
+  // 中文：摘要块 + 第二回合首条/末条 + 当前回合首条 = 4 个可见前缀
+  assert.equal(decorationOverheadTokens(after), 16)
 
   const stored = longConversation(2)
   const storedBefore = foldSession(stored)
@@ -182,7 +201,7 @@ test('visible anchor prefixes are priced and hidden handles add nothing', () => 
   )
   const storedAfter = foldSession(stored)
   assert.equal(storedAfter.nodes.find(node => node.block)?.summaryMarker, true)
-  assert.equal(decorationOverheadTokens(storedAfter), 12)
+  assert.equal(decorationOverheadTokens(storedAfter), 16)
 })
 
 test('leading copied anchors are stripped from assistant replies at the request boundary', () => {

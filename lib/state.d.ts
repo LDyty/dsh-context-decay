@@ -12,7 +12,8 @@
  * 展示层从不把锚点句柄写进 session 格式：每个 live 锚点都是已提交 surface 操作
  * （append / replace）加上由持久 session id 种子的确定性锚点池的纯函数。锚点是 4 位
  * 句柄，不是计数；被压缩区间内部的句柄回到 free list，可被更新的消息复用，共享的
- * 左右边界保持引用计数。
+ * 左右边界保持引用计数。F# 同时标记每个回合的首条可选消息与已结束回合的末条消息；
+ * 只有 `turn/end` 折叠后的回合才会获得末条 F#。
  */
 import type { AnchorKind } from './anchor.js';
 import type { ContentBlock, MessageLike, SessionEventLike, SessionLike } from './types.js';
@@ -95,11 +96,26 @@ export declare function isSelectableNode(node: NodeRecord): boolean;
  */
 export declare function turnFirstAnchorSeqs(state: DecayState): Set<number>;
 /**
- * Model-visible anchor kind for one node: `S` for a summary block, `F` for a
- * turn's first selectable message, or null for an internal-only handle.
- * 中文：一个节点的模型可见锚点类型：摘要块为 `S`，回合首条可选消息为 `F`，其余内部句柄为 null。
+ * Seqs of the last appended message in each turn that has already been closed
+ * by `turn/end`, when that message is anchorable. A completed turn's final
+ * message receives an `F#` anchor so the next turn can name the inclusive end
+ * of the history it may forget. The current open turn is never included, and a
+ * final message that cannot carry an anchor (for example a tool-call-only
+ * assistant message) gets no `F#` at all.
+ * 中文：已经被 `turn/end` 结束的回合中，最后一条追加消息的 seq（该消息可锚定时）。
+ * 已结束回合的最后一条消息会获得 `F#` 锚点，让下一回合能指出允许遗忘历史的包含端点。
+ * 当前未结束的回合不计入；最后一条消息无法携带锚点（例如只含 tool-call 的 assistant
+ * 消息）时，整个回合都没有末条 F#。
  */
-export declare function visibleAnchorKindOf(node: NodeRecord, turnFirstSeqs: ReadonlySet<number>): AnchorKind | null;
+export declare function turnLastAnchorSeqs(state: DecayState): Set<number>;
+/**
+ * Model-visible anchor kind for one node: `S` for a summary block, `F` for a
+ * turn's first selectable message or a completed turn's final message, or null
+ * for an internal-only handle.
+ * 中文：一个节点的模型可见锚点类型：摘要块为 `S`，回合首条可选消息或已结束回合的末条
+ * 消息为 `F`，其余内部句柄为 null。
+ */
+export declare function visibleAnchorKindOf(node: NodeRecord, turnFirstSeqs: ReadonlySet<number>, turnLastSeqs: ReadonlySet<number>): AnchorKind | null;
 /**
  * Provider usage of the latest assistant message.
  * 中文：最新 assistant 消息的 provider 用量。
@@ -166,6 +182,14 @@ export interface DecayState {
     refs: Record<string, number>;
     nodes: NodeRecord[];
     openTurn: number | null;
+    /**
+     * Turns whose `turn/end` event has been folded. Only a completed turn's last
+     * message is allowed to display an `F#` anchor, so replay must remember the
+     * close explicitly instead of guessing from the current open turn.
+     * 中文：已经折叠过 `turn/end` 事件的回合。只有已结束回合的最后一条消息才允许显示
+     * `F#` 锚点，所以重放必须显式记录关闭，而不能只根据当前 openTurn 推断。
+     */
+    closedTurns: number[];
     step: number;
     /**
      * Seq of the latest `turn/start` event.

@@ -18,7 +18,7 @@
  */
 
 import { carrierStartIndex, compressibleEndIndex } from './blocks.js'
-import { createState, foldEvent, turnFirstAnchorSeqs, visibleAnchorKindOf } from './state.js'
+import { createState, foldEvent, turnFirstAnchorSeqs, turnLastAnchorSeqs, visibleAnchorKindOf } from './state.js'
 import type { DecayState, NodeRecord } from './state.js'
 import type { AnchorKind } from './anchor.js'
 import type { SessionEventLike } from './types.js'
@@ -27,7 +27,7 @@ import type { SessionEventLike } from './types.js'
  * Bump when the fold semantics or the wire fields change.
  * 中文：fold 语义或 wire 字段变化时递增。
  */
-export const DECAY_PROJECTION_VERSION = 9
+export const DECAY_PROJECTION_VERSION = 10
 
 /**
  * Host-side pressure snapshot shown beside the model-facing reminder.
@@ -200,6 +200,7 @@ function forkState(state: DecayState): DecayState {
     issued: [...state.issued],
     anchorPool: [...state.anchorPool],
     refs: { ...state.refs },
+    closedTurns: [...(state.closedTurns ?? [])],
   }
 }
 
@@ -225,6 +226,14 @@ function parseState(value: unknown): DecayState {
   if (record['sessionId'] !== undefined && typeof record['sessionId'] !== 'string') {
     throw new TypeError('context-forgetting projection：state 的 sessionId 不是字符串')
   }
+  if (record['closedTurns'] === undefined) {
+    // Older checkpoints predate the completed-turn end-anchor rule. Bumping
+    // the projection version should discard them; tolerate the field anyway.
+    // 中文：旧 checkpoint 早于已结束回合末锚点规则；版本递增本应丢弃它们，这里仍做容错。
+    record['closedTurns'] = []
+  } else if (!Array.isArray(record['closedTurns'])) {
+    throw new TypeError('context-forgetting projection：state 的 closedTurns 不是数组')
+  }
   return value as DecayState
 }
 
@@ -247,6 +256,7 @@ function parseView(value: unknown): ContextDecayView {
  */
 function viewOf(state: DecayState, runtime: PanelRuntime): ContextDecayView {
   const firstSeqs = turnFirstAnchorSeqs(state)
+  const lastSeqs = turnLastAnchorSeqs(state)
   const nodes = state.nodes
     .filter((node): node is NodeRecord & { left: string } => node.left !== null)
     .map(node => ({
@@ -261,7 +271,7 @@ function viewOf(state: DecayState, runtime: PanelRuntime): ContextDecayView {
       createdAtTurn: node.createdAtTurn,
       appended: node.appended,
       summaryChars: node.summaryChars,
-      anchorKind: visibleAnchorKindOf(node, firstSeqs),
+      anchorKind: visibleAnchorKindOf(node, firstSeqs, lastSeqs),
     }))
   const carrierStart = carrierStartIndex(state)
   const compressibleEnd = compressibleEndIndex(state)

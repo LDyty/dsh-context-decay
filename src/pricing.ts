@@ -10,7 +10,7 @@
  * 规则；它也会写进 `compaction/summary` ledger 作为审计事实。
  */
 
-import { estimateTextTokens, turnFirstAnchorSeqs, visibleAnchorKindOf } from './state.js'
+import { estimateTextTokens, turnFirstAnchorSeqs, turnLastAnchorSeqs, visibleAnchorKindOf } from './state.js'
 import type { DecayState } from './state.js'
 import type { ResolvedSpan } from './blocks.js'
 
@@ -55,6 +55,7 @@ export function estimateMiss(
   // 中文：锚点是句柄，没有数值顺序；保留的 tail 从最早的被遮蔽 surface 下标开始。
   const earliestIndex = Math.min(...spans.map(span => span.startIndex))
   const firstSeqs = turnFirstAnchorSeqs(state)
+  const lastSeqs = turnLastAnchorSeqs(state)
   let keptTailMessages = 0
   let keptTailTokens = 0
   let keptTailAnchors = 0
@@ -64,7 +65,7 @@ export function estimateMiss(
     if (shadowedSeqs.has(node.seq)) continue
     keptTailMessages += 1
     keptTailTokens += node.tokens
-    if (visibleAnchorKindOf(node, firstSeqs) !== null) keptTailAnchors += 1
+    if (visibleAnchorKindOf(node, firstSeqs, lastSeqs) !== null) keptTailAnchors += 1
   }
   // New summary blocks replace folded anchors; surviving messages keep theirs.
   // 中文：新的摘要块替换被折叠的锚点；保留下来的消息继续用自己的锚点。

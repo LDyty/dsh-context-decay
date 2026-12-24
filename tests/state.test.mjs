@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { compressRange, foldSession, longConversation, tailSession } from './helpers.mjs'
-import { estimateTextTokens, observedMessageOf } from '../lib/state.js'
+import { FakeSession, compressRange, foldSession, longConversation, tailSession } from './helpers.mjs'
+import {
+  estimateTextTokens,
+  observedMessageOf,
+  turnFirstAnchorSeqs,
+  turnLastAnchorSeqs,
+  visibleAnchorKindOf,
+} from '../lib/state.js'
 
 function visible(state) {
   return state.nodes.filter(node => node.left !== null)
@@ -94,6 +100,70 @@ test('text estimation separates ASCII prose from other scripts', () => {
   assert.equal(estimateTextTokens('abcd'), 1)
   assert.equal(estimateTextTokens('上下文自觉压缩'), 7)
   assert.equal(estimateTextTokens(''), 0)
+})
+
+test('only a turn closed by turn/end marks its final appended message as a turn-end F anchor', () => {
+  const session = new FakeSession()
+  session.turnStart()
+  session.user('first question')
+  session.assistant({ text: 'first answer' })
+  session.endTurn()
+  session.turnStart()
+  session.user('current question')
+  session.assistant({ text: 'current answer' })
+
+  let state = foldSession(session)
+  assert.deepEqual(state.closedTurns, [1])
+  const first = turnFirstAnchorSeqs(state)
+  const last = turnLastAnchorSeqs(state)
+  const nodes = state.nodes.filter(node => node.left !== null)
+  const firstTurnUser = nodes[0]
+  const firstTurnFinal = nodes[1]
+  const currentFirst = nodes[2]
+  const currentFinal = nodes[3]
+  assert.equal(last.size, 1)
+  assert.ok(last.has(firstTurnFinal.seq))
+  assert.equal(visibleAnchorKindOf(firstTurnUser, first, last), 'F')
+  assert.equal(visibleAnchorKindOf(firstTurnFinal, first, last), 'F')
+  assert.equal(visibleAnchorKindOf(currentFirst, first, last), 'F')
+  assert.equal(visibleAnchorKindOf(currentFinal, first, last), null)
+
+  session.endTurn()
+  state = foldSession(session)
+  assert.deepEqual(state.closedTurns, [1, 2])
+  assert.ok(turnLastAnchorSeqs(state).has(currentFinal.seq))
+})
+
+test('a turn whose final message cannot carry an anchor gets no turn-end F', () => {
+  const session = new FakeSession()
+  session.turnStart()
+  session.user('read the file')
+  session.assistant({ toolCalls: [{ id: 'call-1', name: 'read' }] })
+  session.endTurn()
+  session.turnStart()
+  const state = foldSession(session)
+  assert.deepEqual(state.closedTurns, [1])
+  assert.equal(turnLastAnchorSeqs(state).size, 0)
+  const first = turnFirstAnchorSeqs(state)
+  const last = turnLastAnchorSeqs(state)
+  const user = state.nodes.find(node => node.role === 'user' && node.left !== null)
+  assert.ok(user !== undefined && user.left !== null)
+  assert.equal(visibleAnchorKindOf(user, first, last), 'F')
+})
+
+test('a tool result can be the final message of a completed turn', () => {
+  const session = new FakeSession()
+  session.turnStart()
+  session.user('run the tool')
+  session.assistant({ toolCalls: [{ id: 'call-1', name: 'read' }] })
+  session.toolResult('call-1', 'tool output')
+  session.endTurn()
+  session.turnStart()
+  const state = foldSession(session)
+  const last = turnLastAnchorSeqs(state)
+  assert.equal(last.size, 1)
+  const node = state.nodes.find(candidate => last.has(candidate.seq))
+  assert.equal(node?.role, 'tool')
 })
 
 test('observedMessageOf reads user messages directly and wrapped messages from data.message', () => {

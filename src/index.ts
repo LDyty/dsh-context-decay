@@ -24,7 +24,7 @@
 import { randomUUID } from 'node:crypto'
 import { AuditWriter, auditPath } from './audit.js'
 import type { AuditRecord } from './audit.js'
-import { allowedCompressionStarts, memoryStackMergeRequired, protectedTurnAnchor } from './blocks.js'
+import { allowedCompressionStarts, historyEndAnchor, memoryStackMergeRequired } from './blocks.js'
 import type { CompressionStarts } from './blocks.js'
 import { resolveConfig } from './config.js'
 import type { ResolvedConfig } from './config.js'
@@ -138,7 +138,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
     reading: PressureReading,
     reason: 'turn-start',
     starts: CompressionStarts,
-    turnAnchor: string | null,
+    end: ReturnType<typeof historyEndAnchor>,
     mergeRequired: boolean,
   ): MessageLike => ({
     id: randomUUID(),
@@ -151,7 +151,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
         ratio: reading.ratio,
         summaryAnchors: starts.summaries,
         afterLastSummaryAnchor: starts.afterLast,
-        protectedTurnAnchor: turnAnchor,
+        historyEndAnchor: end,
         mergeRequired,
       }),
     }],
@@ -329,7 +329,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
           reading,
           'turn-start',
           starts,
-          protectedTurnAnchor(state, decision.messages ?? []),
+          historyEndAnchor(state),
           memoryStackMergeRequired(state, reading.window),
         )
         state.lastReminderTokens = Math.round(reading.tokens)

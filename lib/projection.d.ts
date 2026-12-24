@@ -23,7 +23,7 @@ import type { SessionEventLike } from './types.js';
  * Bump when the fold semantics or the wire fields change.
  * 中文：fold 语义或 wire 字段变化时递增。
  */
-export declare const DECAY_PROJECTION_VERSION = 9;
+export declare const DECAY_PROJECTION_VERSION = 10;
 /**
  * Host-side pressure snapshot shown beside the model-facing reminder.
  * 中文：显示在模型侧提醒旁边的宿主侧压力快照。

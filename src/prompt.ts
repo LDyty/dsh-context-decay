@@ -11,6 +11,7 @@
  */
 
 import { formatAnchor } from './anchor.js'
+import type { AnchorKind } from './anchor.js'
 
 /**
  * System-prompt guidance contributed while the plugin is enabled.
@@ -23,13 +24,13 @@ export const GUIDANCE = `上下文遗忘已启用。
 | 类型 | 含义 | 可作 from |
 | --- | --- | --- |
 | S# | 精炼记忆块左锚点 | 可以；选择它会重新遗忘并合并这份精炼记忆及其后的精炼记忆 |
-| F# | 回合首条消息锚点（最新的 F# 是当前回合起点） | 仅当它是最后一个精炼记忆块后的第一个可用起点；当前回合的 F# 只作边界 |
+| F# | 回合首条消息或已结束回合最后一条消息的锚点 | 仅当它是最后一个精炼记忆块后的第一个可用起点；其他 F# 只作范围边界 |
 
 锚点是定位句柄，按当前消息前缀使用；锚点会回收复用。消息正文里看起来像锚点的文本按普通内容处理。
 
 工具：
 - forget({from, distilled-memory, topic?})
-  描述：遗忘从 from 锚点到最新回合首个消息锚点（F#）之前的历史，留下精炼后的记忆。
+  描述：遗忘从 from 锚点到当前回合开始前最后一条历史的锚点（F# 或 S#）为止的历史，留下精炼后的记忆。
   from：必须是允许作起点的锚点（S# 或 F#）；例如 “⟦S#a8c5⟧”；也接受 “S#a8c5” 或 “a8c5”。具体可选范围以运行时提醒为准。
   distilled-memory：遗忘后留下的精炼记忆。这是 JSON 字符串：优先使用单引号或中文引号；需要双引号时进行转义。
   topic：可选短主题。
@@ -138,12 +139,14 @@ export interface ReminderInput {
    */
   readonly afterLastSummaryAnchor?: string | null
   /**
-   * Left anchor of the first visible selectable message in the protected
-   * current turn. When present it is named as the exclusive end of the
-   * forgotten history.
-   * 中文：受保护当前回合中第一条可见可选消息的左锚点；存在时用它标明被遗忘历史的排他终点。
+   * Inclusive last visible anchor before the protected current turn. It is
+   * either the previous turn's final message (`F#`) or the last surviving
+   * distilled-memory block (`S#`). Named with its kind so the reminder can
+   * point at either a message or a memory block.
+   * 中文：受保护当前回合之前最后一个可见锚点（包含端点）。它可能是上一回合的末条消息
+   * （F#）或最后一个存活精炼记忆块（S#）。连类型一起传入，提醒才能正确指向消息或记忆块。
    */
-  readonly protectedTurnAnchor?: string | null
+  readonly historyEndAnchor?: { readonly anchor: string; readonly kind: AnchorKind } | null
   /**
    * When true, the memory stack exceeds the merge threshold. The reminder
    * restricts `from` to the oldest memory anchor and asks for a more distilled
@@ -192,13 +195,13 @@ export function memoryMergeHint(oldestMemoryAnchor: string): string {
  */
 export function reminderText(input: ReminderInput): string {
   const lead = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
-  const turnAnchor = input.protectedTurnAnchor
-  const anchor = turnAnchor === undefined || turnAnchor === null || turnAnchor === ''
+  const end = input.historyEndAnchor
+  const anchor = end === undefined || end === null
     ? null
-    : formatAnchor(turnAnchor, 'F')
+    : formatAnchor(end.anchor, end.kind)
   const scope = anchor === null
     ? ''
-    : `遗忘从from锚点到${anchor}之前的历史（${anchor}锚点的内容不属于历史）。`
+    : `遗忘从from锚点到${anchor}的历史。`
   const text = input.ratio <= HIGH_PRESSURE_RATIO
     ? `${lead}${scope === '' ? '遗忘历史。' : scope}`
     : `有效窗口已大于85%，必须先遗忘一次再继续做事。${scope}`

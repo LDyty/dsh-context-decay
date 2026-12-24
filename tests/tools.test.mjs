@@ -1,7 +1,19 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { FakeSession, fakePluginContext, foldSession, longConversation, memoryStackedSession } from './helpers.mjs'
-import { StateCache, observedMessageOf } from '../lib/state.js'
+import {
+  FakeSession,
+  compressRange,
+  fakePluginContext,
+  foldSession,
+  longConversation,
+  memoryStackedSession,
+} from './helpers.mjs'
+import {
+  StateCache,
+  observedMessageOf,
+  turnFirstAnchorSeqs,
+  turnLastAnchorSeqs,
+} from '../lib/state.js'
 import { resolveConfig } from '../lib/config.js'
 import { registerTools } from '../lib/tools.js'
 import { formatAnchor } from '../lib/anchor.js'
@@ -106,6 +118,119 @@ test('compress folds from the requested anchor to the safe end and reports one p
   assert.ok(replacement.sourceEventSeqs.includes(summaryEvent.seq))
   assert.equal(replacement.data.source.form, 'summary')
   assert.equal(replacement.data.source.plugin, 'context-forgetting')
+})
+
+test('forgetting recycles the inclusive F# end anchor and keeps the current turn first F', async () => {
+  const session = longConversation(2)
+  const harnessed = harness(session)
+  let state = foldSession(session)
+  const firstSeqs = turnFirstAnchorSeqs(state)
+  const lastSeqs = turnLastAnchorSeqs(state)
+  const currentFirst = state.nodes.find(node => firstSeqs.has(node.seq)
+    && node.appended
+    && node.createdAtTurn === state.openTurn)
+  const previousEnd = state.nodes.find(node => lastSeqs.has(node.seq) && node.createdAtTurn === 2)
+  assert.ok(currentFirst !== undefined && currentFirst.left !== null)
+  assert.ok(previousEnd !== undefined && previousEnd.left !== null)
+  const currentFirstLeft = currentFirst.left
+  const previousEndLeft = previousEnd.left
+  const starts = anchorsOf(session)
+
+  const result = await harnessed.call('forget', {
+    from: starts[0],
+    'distilled-memory': 'The consumed history was folded while the current turn stayed protected.',
+  })
+  assert.equal(result.成功, true)
+  assert.equal(result.遗忘.终点锚点, currentFirstLeft)
+
+  state = foldSession(session)
+  const block = state.nodes.find(node => node.block)
+  assert.ok(block !== undefined && block.block && block.left !== null)
+  assert.equal(block.left, starts[0])
+  assert.equal(block.right, currentFirstLeft)
+  assert.ok(state.free.includes(previousEndLeft))
+  assert.equal(state.refs[previousEndLeft], undefined)
+  assert.ok(!state.nodes.some(node => node.left === previousEndLeft))
+  assert.ok(state.nodes.some(node => node.left === currentFirstLeft))
+  assert.ok(state.refs[currentFirstLeft] >= 2, 'current turn first F is the next visible left and the block right boundary')
+})
+
+test('an inclusive end F# survives as the new memory anchor when it is also the chosen from', async () => {
+  const session = new FakeSession()
+  session.turnStart()
+  const only = session.user('only old message')
+  session.endTurn()
+  session.turnStart()
+  const current = session.user('current question')
+  const harnessed = harness(session)
+  let state = foldSession(session)
+  const onlyNode = state.nodes.find(node => node.messageId === only.id)
+  const currentNode = state.nodes.find(node => node.messageId === current.id)
+  assert.ok(onlyNode !== undefined && onlyNode.left !== null)
+  assert.ok(currentNode !== undefined && currentNode.left !== null)
+  assert.ok(turnLastAnchorSeqs(state).has(onlyNode.seq))
+
+  const result = await harnessed.call('forget', {
+    from: onlyNode.left,
+    'distilled-memory': 'The single old message became the first memory anchor of the session.',
+  })
+  assert.equal(result.成功, true)
+  state = foldSession(session)
+  const block = state.nodes.find(node => node.block)
+  assert.ok(block !== undefined && block.block && block.left !== null)
+  assert.equal(block.left, onlyNode.left)
+  assert.equal(block.right, currentNode.left)
+  assert.ok(!state.free.includes(onlyNode.left))
+  assert.equal(state.refs[onlyNode.left], 1)
+  assert.ok(state.nodes.some(node => node.left === onlyNode.left))
+})
+
+test('memory-only history recycles the final S# endpoint and keeps the current turn first F', async () => {
+  const session = new FakeSession({ contextWindow: 60_000 })
+  session.turnStart()
+  session.user('old question one')
+  session.assistant({ text: 'old answer one' })
+  session.endTurn()
+  session.turnStart()
+  session.user('old question two')
+  session.assistant({ text: 'old answer two' })
+  session.endTurn()
+  const oldNodes = foldSession(session).nodes.filter(node => node.left !== null && !node.block)
+  assert.equal(oldNodes.length, 4)
+  compressRange(session, oldNodes[0].seq, oldNodes[1].seq, 'First old memory block with enough detail to survive.')
+  compressRange(session, oldNodes[2].seq, oldNodes[3].seq, 'Second old memory block with enough detail to survive.')
+  session.turnStart()
+  session.stepStart()
+  session.user('current question')
+  const harnessed = harness(session)
+  let state = foldSession(session)
+  const blocks = state.nodes.filter(node => node.block)
+  assert.equal(blocks.length, 2)
+  const firstBlock = blocks[0]
+  const lastBlock = blocks[1]
+  assert.ok(firstBlock !== undefined && firstBlock.left !== null)
+  assert.ok(lastBlock !== undefined && lastBlock.left !== null)
+  assert.equal(firstBlock.right, lastBlock.left)
+  assert.equal(lastBlock.right, anchorsOf(session).at(-1), 'last memory block reaches the current turn first F')
+  const currentFirstLeft = lastBlock.right
+  assert.ok(currentFirstLeft !== null)
+  const firstBlockLeft = firstBlock.left
+  const lastBlockLeft = lastBlock.left
+
+  const result = await harnessed.call('forget', {
+    from: firstBlockLeft,
+    'distilled-memory': 'Both old memory blocks were folded into one more distilled memory.',
+  })
+  assert.equal(result.成功, true)
+  state = foldSession(session)
+  const merged = state.nodes.filter(node => node.block)
+  assert.equal(merged.length, 1)
+  assert.equal(merged[0].left, firstBlockLeft)
+  assert.equal(merged[0].right, currentFirstLeft)
+  assert.ok(state.free.includes(lastBlockLeft))
+  assert.equal(state.refs[lastBlockLeft], undefined)
+  assert.ok(!state.nodes.some(node => node.left === lastBlockLeft))
+  assert.ok(state.nodes.some(node => node.left === currentFirstLeft))
 })
 
 test('re-compressing the summary block increments the tier', async () => {

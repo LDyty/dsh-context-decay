@@ -68,16 +68,16 @@ test('the reminder is a short new-turn prompt with no token or tier detail', () 
   )
 })
 
-test('the reminder names the protected current-turn anchor as the exclusive end', () => {
+test('the reminder names the inclusive history-end anchor without an exclusion note', () => {
   const lead = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
   const end = formatAnchor('d7a3', 'F')
-  const scope = `遗忘从from锚点到${end}之前的历史（${end}锚点的内容不属于历史）。`
+  const scope = `遗忘从from锚点到${end}的历史。`
   assert.equal(
     reminderText({
       tokens: 300_000,
       window: WINDOW,
       ratio: 300_000 / WINDOW,
-      protectedTurnAnchor: 'd7a3',
+      historyEndAnchor: { anchor: 'd7a3', kind: 'F' },
     }),
     `${lead}${scope}`,
   )
@@ -89,7 +89,7 @@ test('the reminder names the protected current-turn anchor as the exclusive end'
       ratio: 300_000 / WINDOW,
       summaryAnchors: [],
       afterLastSummaryAnchor: 'c9d1',
-      protectedTurnAnchor: 'd7a3',
+      historyEndAnchor: { anchor: 'd7a3', kind: 'F' },
     }),
     `${lead}${scope}from只能选择${next}锚点。`,
   )
@@ -98,9 +98,34 @@ test('the reminder names the protected current-turn anchor as the exclusive end'
       tokens: 700_000,
       window: WINDOW,
       ratio: 700_000 / WINDOW,
-      protectedTurnAnchor: 'd7a3',
+      historyEndAnchor: { anchor: 'd7a3', kind: 'F' },
     }),
     `有效窗口已大于85%，必须先遗忘一次再继续做事。${scope}`,
+  )
+})
+
+test('the reminder can name a memory block as the inclusive history end', () => {
+  const lead = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
+  const end = formatAnchor('e3f4', 'S')
+  assert.equal(
+    reminderText({
+      tokens: 300_000,
+      window: WINDOW,
+      ratio: 300_000 / WINDOW,
+      summaryAnchors: ['a8c5', 'e3f4'],
+      afterLastSummaryAnchor: null,
+      historyEndAnchor: { anchor: 'e3f4', kind: 'S' },
+    }),
+    `${lead}遗忘从from锚点到${end}的历史。from只能选择S#锚点。`,
+  )
+  assert.doesNotMatch(
+    reminderText({
+      tokens: 700_000,
+      window: WINDOW,
+      ratio: 700_000 / WINDOW,
+      historyEndAnchor: { anchor: 'e3f4', kind: 'S' },
+    }),
+    /之前的历史|锚点的内容不属于历史/,
   )
 })
 
@@ -169,12 +194,12 @@ test('the reminder appends the ordinary memory-stack start constraint', () => {
 
 test('an over-15% memory stack restricts the start to the oldest memory and asks for distillation', () => {
   const end = formatAnchor('d7a3', 'F')
-  const scope = `遗忘从from锚点到${end}之前的历史（${end}锚点的内容不属于历史）。`
+  const scope = `遗忘从from锚点到${end}的历史。`
   const text = reminderText({
     tokens: 300_000,
     window: WINDOW,
     ratio: 300_000 / WINDOW,
-    protectedTurnAnchor: 'd7a3',
+    historyEndAnchor: { anchor: 'd7a3', kind: 'F' },
     summaryAnchors: ['a8c5', 'b7d2'],
     afterLastSummaryAnchor: 'c9d1',
     mergeRequired: true,
@@ -192,7 +217,7 @@ test('an over-15% memory stack restricts the start to the oldest memory and asks
     tokens: 700_000,
     window: WINDOW,
     ratio: 700_000 / WINDOW,
-    protectedTurnAnchor: 'd7a3',
+    historyEndAnchor: { anchor: 'd7a3', kind: 'F' },
     summaryAnchors: ['a8c5', 'b7d2'],
     afterLastSummaryAnchor: 'c9d1',
     mergeRequired: true,

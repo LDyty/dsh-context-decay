@@ -1,10 +1,11 @@
 /**
  * Presentation of anchors on model-visible messages.
  *
- * Summary blocks are preceded by `⟦S#a8c5⟧ ` and each turn's first selectable
- * message by `⟦F#a8c5⟧ `. Other messages allocate internal handles for stable
- * replay but display no anchor. Legacy summary markers are stripped from the
- * rendered copy, never from durable content.
+ * Summary blocks are preceded by `⟦S#a8c5⟧ `, each turn's first selectable
+ * message by `⟦F#a8c5⟧ `, and a completed turn's final message by another
+ * `⟦F#a8c5⟧ `. Other messages allocate internal handles for stable replay but
+ * display no anchor. Legacy summary markers are stripped from the rendered
+ * copy, never from durable content.
  * Rendering never mutates durable content: it copies the one text block it
  * decorates.
  *
@@ -17,9 +18,9 @@
  * unanchored rather than risking a native thinking-signature mismatch.
  *
  * 中文：模型可见消息的锚点展示。
- * 摘要块前加 `⟦S#a8c5⟧ `，每回合首条可选消息前加 `⟦F#a8c5⟧ `。其他消息仍分配
- * 内部句柄以稳定重放，但不显示锚点。旧摘要正文中的遗留标记只从渲染副本剥离，
- * 不改写持久内容。
+ * 摘要块前加 `⟦S#a8c5⟧ `，每回合首条可选消息前加 `⟦F#a8c5⟧ `，已结束回合的末条消息
+ * 再加一个 `⟦F#a8c5⟧ `。其他消息仍分配内部句柄以稳定重放，但不显示锚点。旧摘要正文
+ * 中的遗留标记只从渲染副本剥离，不改写持久内容。
  * assistant 回复开头复制的锚点会在请求边界先被剥离。
  * 包装规则（关键）：assistant 的 replay 元数据按 content 块索引对齐，所以 assistant
  * 消息只能通过改写已有 text 块来加锚点；没有 text 块（纯 tool-call 回合）就保持

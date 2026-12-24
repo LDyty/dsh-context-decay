@@ -35,7 +35,7 @@ test('the projection view matches the replay after appends and a fold', () => {
   assert.equal(view.openTurn, replay.openTurn)
   assert.equal(view.nodes.some(node => node.block), false)
   assert.equal(view.nodes[0].anchorKind, 'F')
-  assert.equal(view.nodes[1].anchorKind, null)
+  assert.equal(view.nodes[1].anchorKind, 'F')
 
   const visible = replay.nodes.filter(node => node.left !== null)
   compressRange(session, visible[0].seq, visible[1].seq, 'A projected summary with enough characters.')
@@ -99,7 +99,7 @@ test('the projection merges the host pressure, reminder, and request snapshot', 
   let state = projection.init({ id: 'session-test' })
   for (const event of session.snapshotEvents()) state = projection.apply(state, event)
   const view = projection.wire.view(state)
-  assert.equal(view.v, 9)
+  assert.equal(view.v, 10)
   assert.deepEqual(view.pressure, runtime.pressure)
   assert.deepEqual(view.reminder, runtime.reminder)
   assert.deepEqual(view.request, runtime.request)

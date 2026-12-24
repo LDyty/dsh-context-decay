@@ -23,7 +23,7 @@
  *    tool-call 消息的所有结果必须留在同一段）。
  */
 import type { DecayState, NodeRecord } from './state.js';
-import type { MessageLike } from './types.js';
+import type { AnchorKind } from './anchor.js';
 /**
  * A resolved span ready to be applied.
  * 中文：一条已解析、可直接应用的 span。
@@ -68,16 +68,29 @@ export declare const MERGED_MEMORY_CHARS_PER_BLOCK = 3000;
  */
 export declare function carrierStartIndex(state: DecayState): number;
 /**
- * Left anchor of the first visible message in the protected current turn, or
- * null when that message is absent or not selectable. Before the host appends
- * the step's claimed messages, the first anchorable pending message predicts
- * the anchor it will receive on append. The reminder names this anchor as the
- * exclusive end of the compressed history.
- * 中文：受保护当前回合中第一条可见消息的左锚点；消息不存在或不可选取时为 null。
- * 宿主尚未追加本步待提交消息时，用第一条可锚定的待提交消息预测它追加后获得的锚点。
- * 提醒把这个锚点作为被压缩历史的排他终点。
+ * Last visible anchor at the end of the history that the next forget call may
+ * fold, or null when that surface node cannot carry a visible anchor.
+ *
+ * The endpoint is inclusive: it is either the previous turn's final message
+ * (`F#`) or the last surviving distilled-memory block (`S#`) immediately before
+ * the protected current turn. Unlike the old exclusive current-turn boundary,
+ * naming this anchor must not exclude it from the forgotten range. When the
+ * node carries no model-visible anchor, the reminder falls back to a scope-less
+ * "forget history" sentence instead of pointing at an earlier position.
+ * 中文：本次 forget 可折叠历史末尾最后一个可见锚点；末尾节点无法携带可见锚点时返回 null。
+ * 终点是包含的：它是受保护当前回合之前的上一回合末条消息（F#）或最后一个存活精炼记忆块
+ * （S#）。与旧的排他当前回合边界不同，点名这个锚点不能把它排除在遗忘范围之外。末尾节点
+ * 没有模型可见锚点时，提醒回退为不带范围的「遗忘历史」句，而不是指向更早的位置。
  */
-export declare function protectedTurnAnchor(state: DecayState, pending?: readonly MessageLike[]): string | null;
+export interface HistoryEndAnchor {
+    readonly anchor: string;
+    readonly kind: AnchorKind;
+}
+/**
+ * Resolve the inclusive visible endpoint of the foldable history.
+ * 中文：解析可遗忘历史的包含式可见终点。
+ */
+export declare function historyEndAnchor(state: DecayState): HistoryEndAnchor | null;
 /**
  * Last surface index that may be folded in this request.
  * 中文：本次请求中最后一个允许折叠的 surface 下标。

@@ -2,19 +2,20 @@
  * Anchor presentation, parsing, and the deterministic anchor pool.
  *
  * The model sees `⟦S#a8c5⟧` on summary blocks and `⟦F#a8c5⟧` on each turn's
- * first selectable message. Other messages retain internal handles for stable
- * replay but do not display them. The kind is presentation: only the
- * four-character handle addresses a message. Anchors are presentation, not
- * content. The pool is deterministic for a session: a SHA-256 stream seeded by
- * the durable session id generates candidates, while recycled anchors are
- * reused before new ones are taken. This keeps replay and projection
- * checkpoints stable without writing anchors into the session log.
+ * first selectable message and on a completed turn's final message. Other
+ * messages retain internal handles for stable replay but do not display them.
+ * The kind is presentation: only the four-character handle addresses a
+ * message. Anchors are presentation, not content. The pool is deterministic
+ * for a session: a SHA-256 stream seeded by the durable session id generates
+ * candidates, while recycled anchors are reused before new ones are taken.
+ * This keeps replay and projection checkpoints stable without writing anchors
+ * into the session log.
  *
  * 中文：锚点展示、解析与确定性锚点池。
- * 模型看到摘要块前的 `⟦S#a8c5⟧` 和每回合首条可选消息前的 `⟦F#a8c5⟧`。
- * 其他消息保留内部句柄以稳定重放，但不展示。类型只是展示，仍由 4 位句柄定位消息。
- * 锚点只是展示，不属于内容。锚点池按会话确定性生成：以持久 session id 为种子的
- * SHA-256 流产生候选，被压缩释放的锚点优先复用，不够时再扩池。这样重放和
+ * 模型看到摘要块前的 `⟦S#a8c5⟧`，以及每回合首条可选消息和已结束回合末条消息前的
+ * `⟦F#a8c5⟧`。其他消息保留内部句柄以稳定重放，但不展示。类型只是展示，仍由 4 位句柄
+ * 定位消息。锚点只是展示，不属于内容。锚点池按会话确定性生成：以持久 session id 为种子
+ * 的 SHA-256 流产生候选，被压缩释放的锚点优先复用，不够时再扩池。这样重放和
  * projection checkpoint 都不需要把锚点写进 session 日志。
  */
 
@@ -33,8 +34,9 @@ const ANCHOR_ARGUMENT = /^\s*(?:⟦[SFOR]?#([a-z0-9]{4})⟧|(?:[SFOR]#|#)?([a-z0
 
 /**
  * Model-visible anchor kind: `S` marks a summary block's left anchor and `F`
- * marks the first selectable message of a turn.
- * 中文：模型可见锚点的展示类型：`S` 标摘要块左锚点，`F` 标回合首条可选消息。
+ * marks a turn's first selectable message or a completed turn's final message.
+ * 中文：模型可见锚点的展示类型：`S` 标摘要块左锚点，`F` 标回合首条可选消息或已结束回合的
+ * 末条消息。
  */
 export type AnchorKind = 'S' | 'F'
 
@@ -73,10 +75,10 @@ export const DEFAULT_ANCHOR_SEED = 'dsh-context-decay/default-anchor-seed'
  * Format one model-visible anchor.
  *
  * @param anchor - four-character handle.
- * @param kind - `S` for a summary block, `F` for a turn's first message.
+ * @param kind - `S` for a summary block, `F` for a turn's first or completed-final message.
  * 中文：格式化一个模型可见锚点。
  * @param anchor - 4 位句柄。
- * @param kind - `S` 表示摘要块，`F` 表示回合首条消息。
+ * @param kind - `S` 表示摘要块，`F` 表示回合首条消息或已结束回合末条消息。
  */
 export function formatAnchor(anchor: string, kind: AnchorKind): string {
   return `${OPEN}${kind}#${anchor}${CLOSE}`

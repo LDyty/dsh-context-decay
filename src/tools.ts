@@ -131,7 +131,7 @@ function forgetTool(deps: ToolDeps): ToolDefinitionLike {
   const retries = new WeakMap<object, ForgetRetry>()
   return {
     name: 'forget',
-    description: '遗忘从 from 锚点到最新回合首个消息锚点（F#）之前的历史，留下精炼后的记忆。',
+    description: '遗忘从 from 锚点到当前回合开始前最后一条历史的锚点（F# 或 S#）为止的历史，留下精炼后的记忆。',
     parameters: {
       type: 'object',
       properties: {
