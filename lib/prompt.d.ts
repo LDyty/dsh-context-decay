@@ -26,7 +26,7 @@ export declare const TIER_LOW_EFFICIENCY_TOKENS = 500000;
  * forget call before continuing. It stays independent of the performance tiers.
  * 中文：回合开始提醒要求先遗忘一次再继续做事的有效窗口压力阈值；与性能档位独立。
  */
-export declare const HIGH_PRESSURE_RATIO = 0.85;
+export declare const HIGH_PRESSURE_RATIO = 0.8;
 /**
  * Minimum effective-window pressure for a new-turn reminder.
  * 中文：新回合提醒所需的最低有效窗口压力。
@@ -116,10 +116,10 @@ export declare function memoryStartHint(memoryCount: number, afterLastMemoryAnch
  */
 export declare function memoryMergeHint(oldestMemoryAnchor: string): string;
 /**
- * One minimal turn-start reminder. Above 85% effective pressure it also
+ * One minimal turn-start reminder. Above 80% effective pressure it also
  * requires one forget call before continuing. A forced memory-stack merge
  * replaces the ordinary start hint with the oldest-memory restriction.
- * 中文：一条极简的回合开始提醒；有效窗口压力超过 85% 时再要求先遗忘一次。
+ * 中文：一条极简的回合开始提醒；有效窗口压力超过 80% 时再要求先遗忘一次。
  * 强制合并记忆栈时，用最早记忆锚点限制替代普通起点提示。
  */
 export declare function reminderText(input: ReminderInput): string;

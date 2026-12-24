@@ -1,9 +1,9 @@
 /**
  * Turn-start reminders for context forgetting: one per new turn at or above
- * 10% effective pressure, a forced forget above 85%, and an oldest-memory-only
+ * 10% effective pressure, a forced forget above 80%, and an oldest-memory-only
  * start when the memory stack exceeds 15% of the effective window.
  *
- * 中文：上下文遗忘的回合开始提醒：有效窗口压力达到 10% 时每回合一条，超过 85% 时要求先遗忘；
+ * 中文：上下文遗忘的回合开始提醒：有效窗口压力达到 10% 时每回合一条，超过 80% 时要求先遗忘；
  * 精炼记忆栈超过有效窗口 15% 时只允许从最早的记忆锚点开始。
  */
 
@@ -100,7 +100,7 @@ test('the reminder names the inclusive history-end anchor without an exclusion n
       ratio: 700_000 / WINDOW,
       historyEndAnchor: { anchor: 'd7a3', kind: 'F' },
     }),
-    `有效窗口已大于85%，必须先遗忘一次再继续做事。${scope}`,
+    `有效窗口已大于80%，必须先遗忘一次再继续做事。${scope}`,
   )
 })
 
@@ -129,14 +129,14 @@ test('the reminder can name a memory block as the inclusive history end', () => 
   )
 })
 
-test('above 85% effective context the reminder requires one forgetting', () => {
+test('above 80% effective context the reminder requires one forgetting', () => {
   const base = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘从from锚点开始的历史。'
   const below = reminderText({ tokens: 300_000, window: WINDOW, ratio: 300_000 / WINDOW })
   assert.equal(below, base)
-  assert.doesNotMatch(below, /有效窗口已大于85%/)
+  assert.doesNotMatch(below, /有效窗口已大于80%/)
   assert.equal(
     reminderText({
-      tokens: 673_690,
+      tokens: 634_061,
       window: WINDOW,
       ratio: HIGH_PRESSURE_RATIO,
     }),
@@ -145,7 +145,7 @@ test('above 85% effective context the reminder requires one forgetting', () => {
   const above = reminderText({ tokens: 700_000, window: WINDOW, ratio: 700_000 / WINDOW })
   assert.equal(
     above,
-    '有效窗口已大于85%，必须先遗忘一次再继续做事。遗忘从from锚点开始的历史。',
+    '有效窗口已大于80%，必须先遗忘一次再继续做事。遗忘从from锚点开始的历史。',
   )
   assert.doesNotMatch(above, /从from锚点到/)
 })
@@ -191,7 +191,7 @@ test('the reminder appends the ordinary memory-stack start constraint', () => {
       summaryAnchors: ['a8c5'],
       afterLastSummaryAnchor: 'c9d1',
     }),
-    `有效窗口已大于85%，必须先遗忘一次再继续做事。遗忘从from锚点开始的历史。from只能选择S#锚点或${next}锚点。`,
+    `有效窗口已大于80%，必须先遗忘一次再继续做事。遗忘从from锚点开始的历史。from只能选择S#锚点或${next}锚点。`,
   )
 })
 
@@ -227,7 +227,7 @@ test('an over-15% memory stack restricts the start to the oldest memory and asks
   })
   assert.equal(
     high,
-    `有效窗口已大于85%，必须先遗忘一次再继续做事。${scope}`
+    `有效窗口已大于80%，必须先遗忘一次再继续做事。${scope}`
       + `from只能选择最早的记忆锚点${formatAnchor('a8c5', 'S')}锚点。${MERGE_ADVICE}`,
   )
 })

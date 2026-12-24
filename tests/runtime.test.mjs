@@ -126,7 +126,7 @@ test('the reminder names the previous turn final message as the inclusive end, n
   assert.ok(!text.includes(formatAnchor(current.left, 'F')))
 })
 
-test('above 85% effective context the reminder requires one compression', async () => {
+test('above 80% effective context the reminder requires one compression', async () => {
   const session = new FakeSession({ contextWindow: 792_576 })
   session.turnStart()
   const first = session.user('first question')
@@ -145,7 +145,7 @@ test('above 85% effective context the reminder requires one compression', async 
   assert.ok(firstNode !== undefined && firstNode.left !== null)
   assert.equal(
     text,
-    '有效窗口已大于85%，必须先遗忘一次再继续做事。'
+    '有效窗口已大于80%，必须先遗忘一次再继续做事。'
       + `遗忘从from锚点到${formatAnchor(firstNode.left, 'F')}的历史。`
       + `from只能选择${formatAnchor(firstNode.left, 'F')}锚点。`,
   )

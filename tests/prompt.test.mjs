@@ -50,9 +50,9 @@ test('guidance uses the memory/forgetting vocabulary and keeps the three-part me
   assert.doesNotMatch(GUIDANCE, /摘要|压缩|compress|summary/i)
   assert.doesNotMatch(GUIDANCE, /O#|R#|【摘要锚点】|【首】/)
   assert.doesNotMatch(GUIDANCE, /高保真|自包含|唯一保留|唯一剩下的记录/)
-  assert.doesNotMatch(GUIDANCE, /10%|15%|20%|85%|3000|字符上限/)
+  assert.doesNotMatch(GUIDANCE, /10%|15%|20%|80%|3000|字符上限/)
   assert.doesNotMatch(GUIDANCE, /spans|“end”|end 只/)
-  assert.equal(HIGH_PRESSURE_RATIO, 0.85)
+  assert.equal(HIGH_PRESSURE_RATIO, 0.8)
   assert.ok(GUIDANCE.length <= 2_500, `GUIDANCE is ${GUIDANCE.length} characters; expected <= 2500`)
 })
 
