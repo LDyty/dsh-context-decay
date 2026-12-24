@@ -31,7 +31,7 @@ test('guidance uses the memory/forgetting vocabulary and keeps the three-part me
   assert.match(GUIDANCE, /锚点是定位句柄/)
   assert.match(GUIDANCE, /锚点会回收复用/)
   assert.match(GUIDANCE, /forget\(\{from, distilled-memory, topic\?\}\)/)
-  assert.match(GUIDANCE, /描述：遗忘从 from 锚点到当前回合开始前最后一条历史的锚点（F# 或 S#）为止的历史，留下精炼后的记忆。/)
+  assert.match(GUIDANCE, /描述：遗忘从 from 锚点到另一个锚点的历史，留下精炼后的记忆。/)
   assert.match(GUIDANCE, /from：必须是允许作起点的锚点（S# 或 F#）；例如 “⟦S#a8c5⟧”；也接受 “S#a8c5” 或 “a8c5”。具体可选范围以运行时提醒为准。/)
   assert.match(GUIDANCE, /distilled-memory：遗忘后留下的精炼记忆。这是 JSON 字符串：优先使用单引号或中文引号；需要双引号时进行转义。/)
   assert.match(GUIDANCE, /topic：可选短主题/)
@@ -64,7 +64,7 @@ test('forget is the only registered tool and its schema carries the memory termi
   assert.equal(tools.context_status, undefined)
   assert.equal(
     tools.forget.description,
-    '遗忘从 from 锚点到当前回合开始前最后一条历史的锚点（F# 或 S#）为止的历史，留下精炼后的记忆。',
+    '遗忘从 from 锚点到另一个锚点的历史，留下精炼后的记忆。',
   )
   assert.equal(
     tools.forget.parameters.properties.from.description,
