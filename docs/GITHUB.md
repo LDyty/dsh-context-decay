@@ -11,7 +11,7 @@
 | 描述 | 面向 DeepSeek Harness 的模型驱动的上下文遗忘。需要打 DSH 宿主补丁，不是装上即用的插件。 |
 | Topics | `deepseek-harness`、`dsh`、`dsh-plugin`、`context-forgetting`、`memory-distillation`、`context-management`、`compaction`、`llm`、`agent` |
 | 默认分支 | `main` |
-| 许可证 | MIT |
+| 许可证 | MITNC-1.0（MIT + NO CLAUDE License） |
 
 描述里不要暗示一键安装或市场安装；第一行必须带宿主补丁要求。
 
