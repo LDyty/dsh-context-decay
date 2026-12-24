@@ -177,7 +177,7 @@ test('visible anchor prefixes are priced and hidden handles add nothing', () => 
   const session = longConversation(1)
   const state = foldSession(session)
   // Three visible prefixes: completed turn first + final, current turn first.
-  // `⟦F#a8c5⟧ ` has 2 non-ASCII and 6 ASCII chars = 4 tokens each.
+  // `⟦F#a8c5⟧ ` has 2 non-ASCII and 7 ASCII chars, priced at 4 tokens each.
   // 中文：三个可见前缀：已结束回合首条+末条、当前回合首条；每个前缀 4 token。
   assert.equal(decorationOverheadTokens(state), 12)
 

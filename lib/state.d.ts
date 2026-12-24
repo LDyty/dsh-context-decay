@@ -63,9 +63,9 @@ export interface NodeRecord {
     readonly tokens: number;
     readonly summaryChars: number;
     /**
-     * Estimated model-visible text tokens of a memory block, using the
-     * language-aware text heuristic (non-ASCII ≈ 1 token per character).
-     * 中文：精炼记忆块的预计文本 token 数，按区分语言的文本启发式估算（非 ASCII ≈ 每字符 1 token）。
+     * Estimated model-visible text tokens of a memory block, using the same
+     * language-aware text heuristic as every other local estimate.
+     * 中文：精炼记忆块的预计文本 token 数，与其他本地估算共用区分语言的文本启发式。
      */
     readonly summaryTokens: number;
     /**
@@ -249,13 +249,15 @@ export declare function foldAll(events: readonly SessionEventLike[], sessionId?:
  */
 export declare function foldEvent(state: DecayState, event: SessionEventLike): void;
 /**
- * Estimate model-visible tokens of one message (mirrors the harness token meter's fixed heuristic).
- * 中文：估算一条消息的模型可见 token 数（复刻宿主 token meter 的固定启发式）。
+ * Estimate model-visible tokens of one message with the same language-aware
+ * text heuristic used for blocks, summaries, and anchors.
+ * 中文：使用与块、精炼记忆和锚点相同的区分语言文本启发式，估算一条消息的模型可见 token 数。
  */
 export declare function estimateMessageTokens(message: MessageLike): number;
 /**
- * Estimate tokens of one content block (same fixed heuristic as the harness token meter).
- * 中文：估算一个 content 块的 token 数（与宿主 token meter 相同的固定启发式）。
+ * Estimate tokens of one content block with the same language-aware text
+ * heuristic used for messages, summaries, and anchors.
+ * 中文：使用与消息、精炼记忆和锚点相同的区分语言文本启发式，估算一个 content 块的 token 数。
  */
 export declare function estimateBlockTokens(block: ContentBlock): number;
 /**

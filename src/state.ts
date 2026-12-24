@@ -100,9 +100,9 @@ export interface NodeRecord {
   readonly tokens: number
   readonly summaryChars: number
   /**
-   * Estimated model-visible text tokens of a memory block, using the
-   * language-aware text heuristic (non-ASCII ≈ 1 token per character).
-   * 中文：精炼记忆块的预计文本 token 数，按区分语言的文本启发式估算（非 ASCII ≈ 每字符 1 token）。
+   * Estimated model-visible text tokens of a memory block, using the same
+   * language-aware text heuristic as every other local estimate.
+   * 中文：精炼记忆块的预计文本 token 数，与其他本地估算共用区分语言的文本启发式。
    */
   readonly summaryTokens: number
   /**
@@ -644,37 +644,61 @@ function invisibleNode(state: DecayState, event: SessionEventLike, message: Mess
 }
 
 /**
- * Estimate model-visible tokens of one message (mirrors the harness token meter's fixed heuristic).
- * 中文：估算一条消息的模型可见 token 数（复刻宿主 token meter 的固定启发式）。
+ * Count text by density class: ASCII takes about four characters per token,
+ * while other scripts take about one token per character.
+ * 中文：按密度分类统计文本：ASCII 约 4 字符/token，其他文字约 1 字符/token。
+ */
+function textDensityOf(text: string): { readonly ascii: number; readonly other: number } {
+  let ascii = 0
+  let other = 0
+  for (const char of text) {
+    if (char.charCodeAt(0) < 0x80) ascii += 1
+    else other += 1
+  }
+  return { ascii, other }
+}
+
+/**
+ * Estimate model-visible tokens of one message with the same language-aware
+ * text heuristic used for blocks, summaries, and anchors.
+ * 中文：使用与块、精炼记忆和锚点相同的区分语言文本启发式，估算一条消息的模型可见 token 数。
  */
 export function estimateMessageTokens(message: MessageLike): number {
   if (message.role === 'system') {
-    if (message.content.length === 0) return 0
-    let characters = 0
+    let ascii = 0
+    let other = 0
+    let blocks = 0
     for (const block of message.content) {
-      characters += block.type === 'text' && typeof block.text === 'string' ? block.text.length : JSON.stringify(block).length
+      const text = block.type === 'text' && typeof block.text === 'string' ? block.text.trim() : JSON.stringify(block)
+      if (text.length === 0) continue
+      if (blocks > 0) ascii += 2
+      const density = textDensityOf(text)
+      ascii += density.ascii
+      other += density.other
+      blocks += 1
     }
-    return Math.ceil(characters / 4) + 4
+    return blocks === 0 ? 0 : Math.ceil(ascii / 4) + other + 4
   }
   return 4 + message.content.reduce((sum, block) => sum + estimateBlockTokens(block), 0)
 }
 
 /**
- * Estimate tokens of one content block (same fixed heuristic as the harness token meter).
- * 中文：估算一个 content 块的 token 数（与宿主 token meter 相同的固定启发式）。
+ * Estimate tokens of one content block with the same language-aware text
+ * heuristic used for messages, summaries, and anchors.
+ * 中文：使用与消息、精炼记忆和锚点相同的区分语言文本启发式，估算一个 content 块的 token 数。
  */
 export function estimateBlockTokens(block: ContentBlock): number {
   switch (block.type) {
     case 'text':
     case 'reasoning':
-      return Math.ceil((typeof block.text === 'string' ? block.text.length : 0) / 4) + 4
+      return estimateTextTokens(typeof block.text === 'string' ? block.text : '') + 4
     case 'tool-call': {
       const name = typeof block.name === 'string' ? block.name : ''
       const args = typeof block.arguments === 'string' ? block.arguments : JSON.stringify(block.arguments ?? '')
-      return Math.ceil(name.length / 4) + Math.ceil(args.length / 4) + 4
+      return estimateTextTokens(name) + estimateTextTokens(args) + 4
     }
     default:
-      return 4 + Math.ceil(JSON.stringify(block).length / 4)
+      return estimateTextTokens(JSON.stringify(block)) + 4
   }
 }
 
@@ -684,13 +708,8 @@ export function estimateBlockTokens(block: ContentBlock): number {
  */
 export function estimateTextTokens(text: string): number {
   if (text.length === 0) return 0
-  let ascii = 0
-  let other = 0
-  for (const char of text) {
-    if (char.charCodeAt(0) < 0x80) ascii += 1
-    else other += 1
-  }
-  return Math.ceil(ascii / 4) + other
+  const density = textDensityOf(text)
+  return Math.ceil(density.ascii / 4) + density.other
 }
 
 /**

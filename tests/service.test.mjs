@@ -61,7 +61,7 @@ test('the registry prices the anchors it renders and prices nothing when dispose
   assert.equal(registry.overhead(session), 0)
   const dispose = registry.register({ id: 'anchors', version: '1', decorate: () => [] })
   // completed turn has first + final F anchors, current turn has its first F:
-  // three visible prefixes × `⟦F#a8c5⟧ ` (4 tokens) = 12
+  // three visible prefixes × `⟦F#a8c5⟧ ` (language-aware price: 4 tokens) = 12
   // 中文：已结束回合有首条+末条 F 锚点，当前回合有首条 F：三个可见前缀 × 4 token = 12
   assert.equal(registry.overhead(session), 12)
   dispose()

@@ -36,7 +36,13 @@
 
 `createState()` 未收到 session id 时使用固定默认种子（测试/一次性重放）；运行时 `StateCache` 使用 `session.id`，所以不同会话的锚点序列不同。默认种子的字符串值沿用旧名，避免旧会话锚点漂移。
 
-精炼记忆块节点除了 `summaryChars`（UTF-16 字符数）外还记录 `summaryTokens`：按区分语言的文本启发式估算的文本 token 数，供 15% 记忆栈阈值使用。
+精炼记忆块节点除了 `summaryChars`（UTF-16 字符数）外还记录 `summaryTokens`：按统一的区分语言文本启发式估算的文本 token 数，供 15% 记忆栈阈值使用。
+
+### 2.1 本地 Token 估算
+
+`src/state.ts` 的 `estimateTextTokens()` 是本地文本估算的唯一密度规则：ASCII 约 4 字符/token，其他文字约 1 字符/token；消息与 content 块再按每条消息 4 token、每个块 4 token 加结构开销。系统消息、assistant 的 tool-call 块、精炼记忆块、锚点前缀、`shadowedTokens` 与 `estimateMiss` 全部使用这套规则，不再混用宿主 token meter 的固定 4 字符估算。该规则不引入 tokenizer 或外部依赖。
+
+压力读数仍优先使用已有的可选 `tokenMeter` 或 provider usage 实测值；两者都不可用时，才回退到本地估算。本地估算用于历史/成本/回退口径，不改变压力读数的来源优先级。
 
 ## 3. 装饰与渲染
 
@@ -51,7 +57,7 @@
 
 装饰不修改持久内容，也不从消息文本解析锚点。消息正文里看起来像 `⟦S#a8c5⟧` 的文本只是内容。assistant 回复开头连续复制的锚点会在构建请求时和落盘前各剥离一次；落盘清理来自 `modelMessageDecoration` 服务的 `sanitizeAssistantMessage` 钩子。
 
-当前可见锚点前缀 `⟦F#a8c5⟧ ` / `⟦S#a8c5⟧ ` 含 2 个非 ASCII 字符，token 估算按同一固定启发式计价。
+当前可见锚点前缀 `⟦F#a8c5⟧ ` / `⟦S#a8c5⟧ ` 含 2 个非 ASCII 字符，token 估算按上述同一区分语言文本启发式计价。
 
 ## 4. 遗忘事务
 

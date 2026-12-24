@@ -104,9 +104,9 @@ export declare function compressibleEndIndex(state: DecayState): number;
 export interface SummaryStackStats {
     readonly count: number;
     /**
-     * Estimated text tokens of all live memory blocks, using the language-aware
-     * text heuristic rather than the per-message fixed heuristic.
-     * 中文：所有存活精炼记忆块的预计文本 token 数，使用区分语言的文本启发式。
+     * Estimated text tokens of all live memory blocks, using the same
+     * language-aware text heuristic as message and block estimates.
+     * 中文：所有存活精炼记忆块的预计文本 token 数，使用与消息/块估算相同的区分语言文本启发式。
      */
     readonly tokens: number;
     readonly firstAnchor: string | null;

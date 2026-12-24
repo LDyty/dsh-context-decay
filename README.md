@@ -101,6 +101,8 @@ forget({from:"#a8c5", "distilled-memory":"……"})
 
 宿主补丁增加 `modelMessageDecoration` 服务；插件注册装饰提供者，按 replay 状态给消息加前缀。agent-loop、token-meter 和请求 payload 使用同一份装饰。锚点来自 replay 的 surface 和确定性锚点池，不来自消息文本。
 
+本地 token 估算统一使用区分语言的文本启发式（ASCII 约 4 字符/token，其他文字约 1 字符/token）：消息、块、系统消息、精炼记忆、锚点与成本估算共用同一口径，不引入 tokenizer 或外部依赖。压力读数仍优先采用已有的可选 `tokenMeter` / provider usage 实测值，二者都不可用时才回退到本地估算。
+
 遗忘写入 `compaction/start`、`compaction/summary`、替换用的 user 消息和 `compaction/end`；replay 重建记忆块、tier、锚点引用计数和回收池。遗忘只移除模型可见原文，不额外调用 summarizer。
 
 ### 兼容性

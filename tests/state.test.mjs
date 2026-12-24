@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { FakeSession, compressRange, foldSession, longConversation, tailSession } from './helpers.mjs'
 import {
+  estimateBlockTokens,
+  estimateMessageTokens,
   estimateTextTokens,
   observedMessageOf,
   turnFirstAnchorSeqs,
@@ -100,6 +102,24 @@ test('text estimation separates ASCII prose from other scripts', () => {
   assert.equal(estimateTextTokens('abcd'), 1)
   assert.equal(estimateTextTokens('上下文自觉压缩'), 7)
   assert.equal(estimateTextTokens(''), 0)
+})
+
+test('message, block, system, and tool-call estimates share the language-aware heuristic', () => {
+  assert.equal(estimateBlockTokens({ type: 'text', text: '上下文自觉压缩' }), 11)
+  assert.equal(estimateBlockTokens({ type: 'reasoning', text: 'abcd' }), 5)
+  assert.equal(estimateBlockTokens({ type: 'tool-call', name: 'abc', arguments: '文件' }), 7)
+  assert.equal(estimateMessageTokens({
+    id: 'assistant-1',
+    role: 'assistant',
+    source: {},
+    content: [{ type: 'text', text: '上下文自觉压缩' }],
+  }), 15)
+  assert.equal(estimateMessageTokens({
+    id: 'system-1',
+    role: 'system',
+    source: {},
+    content: [{ type: 'text', text: '系统提示词' }],
+  }), 9)
 })
 
 test('only a turn closed by turn/end marks its final appended message as a turn-end F anchor', () => {
