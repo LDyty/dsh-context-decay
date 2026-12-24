@@ -105,7 +105,7 @@ forget({from:"#a8c5", "distilled-memory":"……"})
 
 ### 兼容性
 
-模型和界面口径统一为“上下文遗忘 / 精炼记忆”，但为了不改写旧日志、保护前缀缓存并保持旧会话可重放：已有持久化标识仍保留原值，包括 `source.kind = "context-decay"`、`source.form = "summary"`、`compaction/summary` 事件、旧标记 `【摘要锚点】` 与默认锚点种子；`S#`/`F#` 锚点格式不变。旧的“摘要”正文不回写，只在显示时按需剥离遗留标记。新遗忘不再写入该标记。
+模型和界面口径统一为“上下文遗忘 / 精炼记忆”，但为了不改写旧日志、保护前缀缓存并保持旧会话可重放：已有持久化标识仍保留原值，包括 `source.kind = "context-decay"`、`source.form = "summary"`、`compaction/summary` 事件、旧标记 `【摘要锚点】` 与默认锚点种子；`S#`/`F#` 锚点格式不变。旧的“摘要”正文不回写，只在显示时按需剥离遗留标记。新遗忘不再写入该标记。新生成的提醒与精炼记忆消息额外写入 `source.plugin = "context-forgetting"`，供 `dsh-context` 等界面按当前名称显示；既有旧记录没有该字段，仍按 `source.kind = "context-decay"` 识别和重放。
 
 状态模型、不变量和失败模式见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)。模型可见中文提示词、工具描述、提醒和错误文案见 [`docs/PROMPTS.md`](docs/PROMPTS.md)。
 

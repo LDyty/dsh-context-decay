@@ -105,6 +105,7 @@ test('compress folds from the requested anchor to the safe end and reports one p
   for (const seq of summaryEvent.data.shadowedSeqs) assert.ok(replacement.sourceEventSeqs.includes(seq))
   assert.ok(replacement.sourceEventSeqs.includes(summaryEvent.seq))
   assert.equal(replacement.data.source.form, 'summary')
+  assert.equal(replacement.data.source.plugin, 'context-forgetting')
 })
 
 test('re-compressing the summary block increments the tier', async () => {

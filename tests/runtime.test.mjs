@@ -104,6 +104,7 @@ test('a claimed user message predicts the anchor used by the turn-start reminder
   const reminder = await preStep(listeners, session, [claimed])
   const notice = reminder.messages.find(message => message.source?.kind === 'context-decay')
   assert.ok(notice !== undefined)
+  assert.equal(notice.source.plugin, 'context-forgetting')
   const text = notice.content[0].text
   session.user('a message claimed before it is appended')
   const state = foldSession(session)

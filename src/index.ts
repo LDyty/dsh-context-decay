@@ -157,6 +157,7 @@ export function apply(ctx: PluginContextLike, config: unknown): void {
     }],
     source: {
       kind: 'context-decay',
+      plugin: 'context-forgetting',
       form: 'notice',
       reason,
       atTokens: Math.round(reading.tokens),

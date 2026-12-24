@@ -501,6 +501,7 @@ function applyForget(
     content: [{ type: 'text', text: storedMemory }],
     source: {
       kind: 'context-decay',
+      plugin: 'context-forgetting',
       form: 'summary',
       ...request.topic === null ? {} : { topic: request.topic },
     },
