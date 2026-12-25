@@ -37,7 +37,7 @@ test('guidance uses the memory/forgetting vocabulary and keeps the three-part me
   assert.match(GUIDANCE, /topic：可选短主题/)
   assert.match(GUIDANCE, /精炼记忆契约/)
   assert.match(GUIDANCE, /为之后的自己留下一份精炼记忆：即使没看过原文，也能自然接手、继续做事/)
-  assert.match(GUIDANCE, /1\. 全貌与现状/)
+  assert.match(GUIDANCE, /1\. 全貌与现状：这段将要遗忘的历史里做了什么或谈了什么、已经发生了什么、停在哪里；/)
   assert.match(GUIDANCE, /2\. 仍有效且影响后续的内容/)
   assert.match(GUIDANCE, /3\. 继续所需的材料/)
   assert.match(GUIDANCE, /始终可见或固定重复出现的规则设定不必写进记忆/)
