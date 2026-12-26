@@ -117,9 +117,12 @@ export declare function memoryStartHint(memoryCount: number, afterLastMemoryAnch
 export declare function memoryMergeHint(oldestMemoryAnchor: string): string;
 /**
  * One minimal turn-start reminder. Above 80% effective pressure it also
- * requires one forget call before continuing. A forced memory-stack merge
- * replaces the ordinary start hint with the oldest-memory restriction.
+ * requires one forget call before continuing. Allowed starts are embedded in
+ * parentheses immediately after the `from` anchor; a forced memory-stack merge
+ * names the oldest memory there and appends consolidation advice after the
+ * history range.
  * 中文：一条极简的回合开始提醒；有效窗口压力超过 80% 时再要求先遗忘一次。
- * 强制合并记忆栈时，用最早记忆锚点限制替代普通起点提示。
+ * 允许的起点直接写在 from 锚点后的括号里；强制合并记忆栈时，括号中只列最早的
+ * 记忆锚点，并在历史范围之后追加合并建议。
  */
 export declare function reminderText(input: ReminderInput): string;

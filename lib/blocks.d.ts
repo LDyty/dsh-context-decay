@@ -81,7 +81,8 @@ export declare function carrierStartIndex(state: DecayState): number;
  * 中文：本次 forget 可折叠历史末尾最后一个可见锚点；末尾节点无法携带可见锚点时返回 null。
  * 终点是包含的：它是受保护当前回合之前的上一回合末条消息（F#）或最后一个存活精炼记忆块
  * （S#）。与旧的排他当前回合边界不同，点名这个锚点不能把它排除在遗忘范围之外。末尾节点
- * 没有模型可见锚点时，提醒回退为「遗忘从from锚点开始的历史。」，而不是指向更早的位置。
+ * 没有模型可见锚点时，提醒回退为「遗忘从from锚点（from…）开始的历史。」（没有可用起点时
+ * 省略括号），而不是指向更早的位置。
  */
 export interface HistoryEndAnchor {
     readonly anchor: string;

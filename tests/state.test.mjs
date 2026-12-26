@@ -229,7 +229,7 @@ test('an official compaction checkpoint replays as an S# memory block', () => {
     afterLastSummaryAnchor: starts.afterLast,
     historyEndAnchor: historyEndAnchor(state),
   })
-  assert.match(reminder, new RegExp(`到⟦S#${block.left}⟧的历史。`))
+  assert.match(reminder, new RegExp(`到⟦S#${block.left}⟧锚点的历史。`))
   assert.doesNotMatch(reminder, /⟦F#/)
 })
 

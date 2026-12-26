@@ -71,7 +71,7 @@ test('the reminder is a short new-turn prompt with no token or tier detail', () 
 test('the reminder names the inclusive history-end anchor without an exclusion note', () => {
   const lead = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
   const end = formatAnchor('d7a3', 'F')
-  const scope = `遗忘从from锚点到${end}的历史。`
+  const scope = `遗忘从from锚点到${end}锚点的历史。`
   assert.equal(
     reminderText({
       tokens: 300_000,
@@ -91,7 +91,7 @@ test('the reminder names the inclusive history-end anchor without an exclusion n
       afterLastSummaryAnchor: 'c9d1',
       historyEndAnchor: { anchor: 'd7a3', kind: 'F' },
     }),
-    `${lead}${scope}from只能选择${next}锚点。`,
+    `${lead}遗忘从from锚点（from只能选择${next}锚点）到${end}锚点的历史。`,
   )
   assert.equal(
     reminderText({
@@ -116,7 +116,7 @@ test('the reminder can name a memory block as the inclusive history end', () => 
       afterLastSummaryAnchor: null,
       historyEndAnchor: { anchor: 'e3f4', kind: 'S' },
     }),
-    `${lead}遗忘从from锚点到${end}的历史。from只能选择S#锚点。`,
+    `${lead}遗忘从from锚点（from只能选择S#锚点）到${end}锚点的历史。`,
   )
   assert.doesNotMatch(
     reminderText({
@@ -150,8 +150,8 @@ test('above 80% effective context the reminder requires one forgetting', () => {
   assert.doesNotMatch(above, /从from锚点到/)
 })
 
-test('the reminder appends the ordinary memory-stack start constraint', () => {
-  const base = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘从from锚点开始的历史。'
+test('the reminder embeds the ordinary memory-stack start constraint in the forgetting sentence', () => {
+  const lead = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
   const next = formatAnchor('c9d1', 'F')
   assert.equal(
     reminderText({
@@ -161,7 +161,7 @@ test('the reminder appends the ordinary memory-stack start constraint', () => {
       summaryAnchors: [],
       afterLastSummaryAnchor: 'c9d1',
     }),
-    `${base}from只能选择${next}锚点。`,
+    `${lead}遗忘从from锚点（from只能选择${next}锚点）开始的历史。`,
   )
   assert.equal(
     reminderText({
@@ -171,7 +171,7 @@ test('the reminder appends the ordinary memory-stack start constraint', () => {
       summaryAnchors: ['a8c5', 'b7d2'],
       afterLastSummaryAnchor: 'c9d1',
     }),
-    `${base}from只能选择S#锚点或${next}锚点。`,
+    `${lead}遗忘从from锚点（from只能选择S#锚点或${next}锚点）开始的历史。`,
   )
   assert.equal(
     reminderText({
@@ -181,7 +181,7 @@ test('the reminder appends the ordinary memory-stack start constraint', () => {
       summaryAnchors: ['a8c5'],
       afterLastSummaryAnchor: null,
     }),
-    `${base}from只能选择S#锚点。`,
+    `${lead}遗忘从from锚点（from只能选择S#锚点）开始的历史。`,
   )
   assert.equal(
     reminderText({
@@ -191,13 +191,13 @@ test('the reminder appends the ordinary memory-stack start constraint', () => {
       summaryAnchors: ['a8c5'],
       afterLastSummaryAnchor: 'c9d1',
     }),
-    `有效窗口已大于80%，必须先遗忘一次再继续做事。遗忘从from锚点开始的历史。from只能选择S#锚点或${next}锚点。`,
+    `有效窗口已大于80%，必须先遗忘一次再继续做事。遗忘从from锚点（from只能选择S#锚点或${next}锚点）开始的历史。`,
   )
 })
 
 test('an over-15% memory stack restricts the start to the oldest memory and asks for distillation', () => {
   const end = formatAnchor('d7a3', 'F')
-  const scope = `遗忘从from锚点到${end}的历史。`
+  const scope = `遗忘从from锚点（from只能选择最早的记忆锚点${formatAnchor('a8c5', 'S')}锚点）到${end}锚点的历史。`
   const text = reminderText({
     tokens: 300_000,
     window: WINDOW,
@@ -211,7 +211,7 @@ test('an over-15% memory stack restricts the start to the oldest memory and asks
     text,
     'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
       + scope
-      + `from只能选择最早的记忆锚点${formatAnchor('a8c5', 'S')}锚点。${MERGE_ADVICE}`,
+      + MERGE_ADVICE,
   )
   assert.doesNotMatch(text, /from只能选择S#锚点或|from只能选择⟦F#/)
   assert.doesNotMatch(text, /15%|3000|字符上限|上限.*字符|×/)
@@ -227,8 +227,7 @@ test('an over-15% memory stack restricts the start to the oldest memory and asks
   })
   assert.equal(
     high,
-    `有效窗口已大于80%，必须先遗忘一次再继续做事。${scope}`
-      + `from只能选择最早的记忆锚点${formatAnchor('a8c5', 'S')}锚点。${MERGE_ADVICE}`,
+    `有效窗口已大于80%，必须先遗忘一次再继续做事。${scope}${MERGE_ADVICE}`,
   )
 })
 

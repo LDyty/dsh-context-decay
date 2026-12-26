@@ -113,7 +113,10 @@ test('the reminder names the previous turn final message as the inclusive end, n
   const before = foldSession(session)
   const previousNode = before.nodes.find(node => node.messageId === previous.id)
   assert.ok(previousNode !== undefined && previousNode.left !== null)
-  assert.ok(text.includes(`遗忘从from锚点到${formatAnchor(previousNode.left, 'F')}的历史。`))
+  assert.match(
+    text,
+    new RegExp(`遗忘从from锚点（from只能选择⟦F#[^⟧]+⟧锚点）到${formatAnchor(previousNode.left, 'F')}锚点的历史。`),
+  )
   assert.doesNotMatch(text, /之前的历史|锚点的内容不属于历史/)
 
   session.user('a message claimed before it is appended')
@@ -146,8 +149,8 @@ test('above 80% effective context the reminder requires one compression', async 
   assert.equal(
     text,
     '有效窗口已大于80%，必须先遗忘一次再继续做事。'
-      + `遗忘从from锚点到${formatAnchor(firstNode.left, 'F')}的历史。`
-      + `from只能选择${formatAnchor(firstNode.left, 'F')}锚点。`,
+      + `遗忘从from锚点（from只能选择${formatAnchor(firstNode.left, 'F')}锚点）`
+      + `到${formatAnchor(firstNode.left, 'F')}锚点的历史。`,
   )
   assert.doesNotMatch(text, /之前的历史|内容不属于历史|摘要锚点/)
 })
@@ -181,8 +184,7 @@ test('memory-only history names its last S# block as the inclusive end', async (
   const result = await preStep(listeners, session)
   assert.equal(result.messages.length, 1)
   const text = result.messages[0].content[0].text
-  assert.ok(text.includes(`遗忘从from锚点到${formatAnchor(lastBlock.left, 'S')}的历史。`))
-  assert.ok(text.includes('from只能选择S#锚点。'))
+  assert.ok(text.includes(`遗忘从from锚点（from只能选择S#锚点）到${formatAnchor(lastBlock.left, 'S')}锚点的历史。`))
   assert.doesNotMatch(text, /之前的历史|锚点的内容不属于历史/)
 })
 
@@ -206,8 +208,8 @@ test('an unanchorable final message falls back to an open-ended from-anchor sent
   const text = result.messages[0].content[0].text
   assert.equal(
     text,
-    'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即遗忘从from锚点开始的历史。'
-      + `from只能选择${formatAnchor(firstNode.left, 'F')}锚点。`,
+    'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
+      + `遗忘从from锚点（from只能选择${formatAnchor(firstNode.left, 'F')}锚点）开始的历史。`,
   )
   assert.doesNotMatch(text, /从from锚点到/)
 })
@@ -224,7 +226,7 @@ test('the turn-start reminder switches to oldest-memory-only above 15% of the ef
   const state = foldSession(session)
   const oldest = state.nodes.find(node => node.block)?.left
   assert.ok(oldest !== undefined && oldest !== null)
-  assert.match(text, new RegExp(`from只能选择最早的记忆锚点${formatAnchor(oldest, 'S')}锚点。`))
+  assert.match(text, new RegExp(`（from只能选择最早的记忆锚点${formatAnchor(oldest, 'S')}锚点）`))
   assert.match(text, /更老旧的记忆必须收成一份更精炼的记忆，依据重要性决定留下哪些细节、记到多详细。/)
   assert.doesNotMatch(text, /from只能选择S#锚点或|from只能选择⟦F#/)
   assert.doesNotMatch(text, /15%|3000|字符上限|×/)

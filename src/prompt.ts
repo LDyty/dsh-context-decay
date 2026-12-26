@@ -188,10 +188,13 @@ export function memoryMergeHint(oldestMemoryAnchor: string): string {
 
 /**
  * One minimal turn-start reminder. Above 80% effective pressure it also
- * requires one forget call before continuing. A forced memory-stack merge
- * replaces the ordinary start hint with the oldest-memory restriction.
+ * requires one forget call before continuing. Allowed starts are embedded in
+ * parentheses immediately after the `from` anchor; a forced memory-stack merge
+ * names the oldest memory there and appends consolidation advice after the
+ * history range.
  * 中文：一条极简的回合开始提醒；有效窗口压力超过 80% 时再要求先遗忘一次。
- * 强制合并记忆栈时，用最早记忆锚点限制替代普通起点提示。
+ * 允许的起点直接写在 from 锚点后的括号里；强制合并记忆栈时，括号中只列最早的
+ * 记忆锚点，并在历史范围之后追加合并建议。
  */
 export function reminderText(input: ReminderInput): string {
   const lead = 'forget工具只能在每回合的第一次工具或命令调用时调用；在调用任何其他工具或命令前，必须先考虑是否立即'
@@ -199,16 +202,22 @@ export function reminderText(input: ReminderInput): string {
   const anchor = end === undefined || end === null
     ? null
     : formatAnchor(end.anchor, end.kind)
+  const oldestMemory = input.summaryAnchors?.[0]
+  const mergeRequired = input.mergeRequired === true && oldestMemory !== undefined
+  const hint = memoryStartHint(input.summaryAnchors?.length ?? 0, input.afterLastSummaryAnchor)
+  const start = mergeRequired
+    ? `from只能选择最早的记忆锚点${formatAnchor(oldestMemory, 'S')}锚点`
+    : hint === null
+      ? null
+      : `from${hint}`
+  const startNote = start === null ? '' : `（${start}）`
   const scope = anchor === null
-    ? '遗忘从from锚点开始的历史。'
-    : `遗忘从from锚点到${anchor}的历史。`
+    ? `遗忘从from锚点${startNote}开始的历史。`
+    : `遗忘从from锚点${startNote}到${anchor}锚点的历史。`
   const text = input.ratio <= HIGH_PRESSURE_RATIO
     ? `${lead}${scope}`
     : `有效窗口已大于80%，必须先遗忘一次再继续做事。${scope}`
-  const oldestMemory = input.summaryAnchors?.[0]
-  if (input.mergeRequired === true && oldestMemory !== undefined) {
-    return `${text}${memoryMergeHint(oldestMemory)}`
-  }
-  const hint = memoryStartHint(input.summaryAnchors?.length ?? 0, input.afterLastSummaryAnchor)
-  return hint === null ? text : `${text}from${hint}。`
+  return mergeRequired
+    ? `${text}更老旧的记忆必须收成一份更精炼的记忆，依据重要性决定留下哪些细节、记到多详细。`
+    : text
 }
