@@ -134,9 +134,11 @@ export class FakeSession {
 
 /**
  * Build one long synthetic conversation with `turns` completed turns plus a current turn.
+ * `pendingTool` names the assistant's pending tool call in the current turn.
  * 中文：构造一段长合成对话：`turns` 个已完成回合，再加一个当前回合。
+ * `pendingTool` 是当前回合里 assistant 尚未执行的工具调用名称。
  */
-export function longConversation(turns = 4) {
+export function longConversation(turns = 4, pendingTool = 'forget') {
   const session = new FakeSession()
   session.turnStart()
   session.system('You are a test agent.')
@@ -154,7 +156,12 @@ export function longConversation(turns = 4) {
   session.turnStart()
   session.stepStart()
   session.user('current turn question')
-  session.assistant({ toolCalls: [{ id: 'call-compress', name: 'forget' }] })
+  session.assistant({
+    toolCalls: [{
+      id: pendingTool === 'forget' ? 'call-compress' : 'call-other',
+      name: pendingTool,
+    }],
+  })
   return session
 }
 

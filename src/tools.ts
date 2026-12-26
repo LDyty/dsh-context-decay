@@ -252,25 +252,38 @@ async function executeForgetInner(
 }
 
 /**
- * Whether this call is still at the turn start.
+ * Number of tool invocations tolerated at a turn start for `forget`.
+ * The model-facing rule still asks for the first invocation; this grace window
+ * is an execution fallback, not an advertised rule.
+ * 中文：回合开始时容忍的 forget 工具调用次数。模型可见规则仍只要求第一次调用；
+ * 这个窗口是执行兜底，不对外宣传。
+ */
+const TURN_START_TOOL_GRACE = 3
+
+/**
+ * Whether this call is still eligible under the turn-start execution rule.
  *
- * A normal call starts at the turn boundary. A retry is allowed only after
- * failed compression attempts, and only while the current turn contains exactly
- * those attempts' assistant outputs and tool results.
+ * The model-facing rule still names only the first tool call, but execution
+ * tolerates the first three tool invocations of a turn as a fallback. A retry
+ * after failed compression attempts remains allowed past that window when the
+ * turn contains only those attempts.
  *
- * 中文：这次调用是否仍处于回合开始处。
- * 普通调用只能在回合边界开始；只有压缩失败后的重试才放宽，且当前回合只能包含这些失败
- * 尝试的 assistant 输出与工具结果。
+ * 中文：这次调用是否仍符合回合开始处的执行规则。
+ * 模型可见规则仍只写第一次工具调用；执行上容忍每回合前三次工具调用作为兜底。
+ * 回合开始处失败的压缩尝试仍可在当前回合仅包含这些尝试时继续重试。
  */
 function isTurnStart(state: DecayState, retry?: ForgetRetry): boolean {
   const currentStart = carrierStartIndex(state)
   const current = state.nodes.slice(currentStart)
   const priorToolResults = current.filter(node => node.toolResult).length
   const assistantOutputs = current.filter(node => node.appended && node.role === 'assistant').length
-  if (retry !== undefined) {
-    return priorToolResults === retry.attempts && assistantOutputs === retry.attempts + 1
+  const toolCalls = current.reduce((count, node) => count + node.toolCalls, 0)
+  if (retry !== undefined
+    && priorToolResults === retry.attempts
+    && assistantOutputs === retry.attempts + 1) {
+    return true
   }
-  return priorToolResults === 0 && assistantOutputs <= 1
+  return toolCalls <= TURN_START_TOOL_GRACE && assistantOutputs <= priorToolResults + 1
 }
 
 /**
@@ -299,20 +312,17 @@ function retryStateOf(
 }
 
 /**
- * Compression is only accepted at the start of a new turn.
+ * Compression is accepted within the first three tool invocations of a turn.
  *
- * At any pressure, a compression may only start a new turn. Once the current
- * turn has produced a tool result or more than one assistant output, the write
- * is rejected; the model retries at the next turn start. A failed compression
- * attempt at the turn start is the one exception: the model may correct the
- * arguments and retry in the same turn. This guard keeps a model mistake from
- * silently compressing mid-turn while still giving a failed attempt a fallback.
+ * The model still sees the first-call wording. Execution tolerates the first
+ * three tool calls as a fallback so a missed first opportunity does not lock
+ * the turn; a failed compression attempt at turn start can still be retried
+ * after that window when the turn contains only those attempts. The current
+ * turn itself remains protected by the fold boundary.
  *
- * 中文：压缩只在每个新回合开始时接受。
- * 任何压力下，压缩都必须在新回合开始时进行；当前轮次已经产生工具结果或多次 assistant
- * 输出后，写入会被拒绝，模型在下一回合开始时再压缩。回合开始处的压缩失败是唯一例外：
- * 可以修正参数后在同一回合重试。这个保护防止模型误操作在回合中途压缩，同时给失败尝试
- * 留出兜底机会。
+ * 中文：每回合前三次工具调用内接受压缩。模型仍看到“第一次”口径；执行上把这三次
+ * 作为兜底，错过第一次后本回合仍可遗忘。回合开始处的失败尝试在回合仅包含这些尝试时
+ * 仍可继续重试；当前回合本身始终由折叠边界保护。
  */
 function assertTurnStart(state: DecayState, retry?: ForgetRetry): void {
   if (isTurnStart(state, retry)) return

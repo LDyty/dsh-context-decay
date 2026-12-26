@@ -459,16 +459,40 @@ test('summary stack accepts summary anchors and the start after the last summary
   assert.equal(merged[0].tier, 2)
 })
 
-test('compression only starts a new turn', async () => {
-  const session = longConversation(1)
-  const anchors = anchorsOf(session)
-  session.toolResult('call-compress', 'tool output from the current turn')
-  session.assistant({ toolCalls: [{ id: 'call-compress-2', name: 'forget' }] })
-  const harnessed = harness(session)
-  await assert.rejects(
-    harnessed.call('forget', {
+test('compression accepts calls within the first three tool invocations', async () => {
+  for (const priorCalls of [1, 2]) {
+    const session = longConversation(1, 'query')
+    const anchors = anchorsOf(session)
+    for (let index = 0; index < priorCalls; index += 1) {
+      const callId = index === 0 ? 'call-other' : `call-other-${index + 1}`
+      session.toolResult(callId, `tool output ${index + 1}`)
+      if (index + 1 < priorCalls) {
+        session.assistant({ toolCalls: [{ id: `call-other-${index + 2}`, name: 'query' }] })
+      }
+    }
+    session.assistant({ toolCalls: [{ id: 'call-compress', name: 'forget' }] })
+    const result = await harness(session).call('forget', {
       from: anchors[0],
-      'distilled-memory': 'A compression attempted after work has already happened in this turn.',
+      'distilled-memory': `A fallback forgetting call after ${priorCalls} previous tool invocations.`,
+    })
+    assert.equal(result.成功, true)
+  }
+})
+
+test('compression rejects a call beyond the third tool invocation', async () => {
+  const session = longConversation(1, 'query')
+  const anchors = anchorsOf(session)
+  for (let index = 0; index < 3; index += 1) {
+    session.toolResult(index === 0 ? 'call-other' : `call-other-${index + 1}`, `tool output ${index + 1}`)
+    if (index < 2) {
+      session.assistant({ toolCalls: [{ id: `call-other-${index + 2}`, name: 'query' }] })
+    }
+  }
+  session.assistant({ toolCalls: [{ id: 'call-compress', name: 'forget' }] })
+  await assert.rejects(
+    harness(session).call('forget', {
+      from: anchors[0],
+      'distilled-memory': 'A compression attempted after three previous tool invocations.',
     }),
     /遗忘只在每个新回合开始时进行/,
   )
@@ -495,7 +519,7 @@ test('a failed compression at turn start can be retried in the same turn', async
   assert.equal(session.snapshotEvents().filter(event => event.type === 'compaction/summary').length, 1)
 })
 
-test('a non-compress tool result after a failure still rejects the retry', async () => {
+test('a failed compression can still use the fallback after unrelated work', async () => {
   const session = longConversation(1)
   const anchors = anchorsOf(session)
   const harnessed = harness(session)
@@ -504,14 +528,12 @@ test('a non-compress tool result after a failure still rejects the retry', async
   session.assistant({ toolCalls: [{ id: 'call-other', name: 'query' }] })
   session.toolResult('call-other', 'query output from the current turn')
   session.assistant({ toolCalls: [{ id: 'call-compress-retry', name: 'forget' }] })
-  await assert.rejects(
-    harnessed.call('forget', {
-      from: anchors[0],
-      'distilled-memory': 'A retry after unrelated work must remain blocked.',
-    }),
-    /遗忘只在每个新回合开始时进行/,
-  )
-  assert.equal(session.snapshotEvents().filter(event => event.type === 'compaction/summary').length, 0)
+  const result = await harnessed.call('forget', {
+    from: anchors[0],
+    'distilled-memory': 'A retry after unrelated work within the fallback window.',
+  })
+  assert.equal(result.成功, true)
+  assert.equal(session.snapshotEvents().filter(event => event.type === 'compaction/summary').length, 1)
 })
 
 test('the fixed end stops before the protected current turn', async () => {
