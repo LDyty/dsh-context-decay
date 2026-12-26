@@ -22,7 +22,7 @@
 1. 做什么：模型选段、有损遗忘、四字符随机锚点与锚点池。
 2. 怎么装：手动打宿主补丁 + bundle/tarball；链接 `docs/INSTALL.md`。
 3. 不是什么：不是市场一键包；不可恢复；不自动遗忘。
-4. 兼容性：DSH 0.3.0-rc.5 + `modelMessageDecoration` 补丁。
+4. 兼容性：DSH 0.4.0-rc.1 + `modelMessageDecoration` 补丁。
 5. 截图：如附带截图，必须使用当前“上下文遗忘 / 精炼记忆”口径的界面截图。
 
 不要放“一键安装”徽章，也不要把安装命令单独放出来而不带补丁前提。
@@ -75,9 +75,9 @@ GitHub 自动生成的 source archive 不能代替构建后的 tarball：source 
 
 ### 环境要求
 
-- DSH 0.3.0-rc.5 checkout，已应用 `patches/dsh-model-message-decoration.patch`
+- DSH 0.4.0-rc.1 checkout，已应用 `patches/dsh-model-message-decoration.patch`
   并重建宿主。
-- Node.js ^24.22.3 或 >=26.13.1（DSH 0.3.0-rc.5 的宿主引擎要求）。
+- Node.js ^24.22.3 或 >=26.13.1（DSH 0.4.0-rc.1 的宿主引擎要求）。
 - Web profile。
 
 **这是手动打补丁安装，不是市场一键包。** 只安装包而不打补丁、不重建宿主，无法工作。

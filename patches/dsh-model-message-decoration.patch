@@ -1,5 +1,5 @@
 diff --git a/packages/core/agent-loop/src/agent.ts b/packages/core/agent-loop/src/agent.ts
-index 6b8ec17d40..c5eaf59a7c 100644
+index c07836b886..6281f740ca 100644
 --- a/packages/core/agent-loop/src/agent.ts
 +++ b/packages/core/agent-loop/src/agent.ts
 @@ -38,6 +38,7 @@ import { ToolBatchExecutionError } from '@deepseek-ai/dsh-tools'
@@ -10,7 +10,7 @@ index 6b8ec17d40..c5eaf59a7c 100644
  import { RuntimeContextProjection } from './runtime-context.ts'
  import { AssistantStreamAttempt } from './assistant-stream.ts'
  
-@@ -484,17 +485,20 @@ export class ReactLoopAgent implements Agent {
+@@ -515,17 +516,20 @@ export class ReactLoopAgent implements Agent {
            if (signal.aborted) {
              const content = live.interruptedBlocks()
              if (content.length > 0) {
@@ -39,7 +39,7 @@ index 6b8ec17d40..c5eaf59a7c 100644
                  interrupted: true,
                  ...live.usage === undefined ? {} : { usage: live.usage },
                  stream: live.stream,
-@@ -553,19 +557,21 @@ export class ReactLoopAgent implements Agent {
+@@ -575,19 +579,21 @@ export class ReactLoopAgent implements Agent {
              ...live.replayState !== undefined ? { replayState: live.replayState } : {},
            },
          })
@@ -63,7 +63,7 @@ index 6b8ec17d40..c5eaf59a7c 100644
          if (toolCalls.length === 0) return { kind: 'completed' }
          const maxParallelToolCalls = this.loopCtx.agentLoop.config.maxParallelToolCalls.get()
          try {
-@@ -708,15 +714,20 @@ export class ReactLoopAgent implements Agent {
+@@ -730,15 +736,20 @@ export class ReactLoopAgent implements Agent {
      // canonicalHeader is shallow; append logs a detached snapshot, not these local values.
      deepFreeze(header)
      const boundaryMessages = session.deriveMessages()
@@ -194,7 +194,7 @@ index 487e031385..5e9b3fdfec 100644
    readonly surfaceTokens: number
    /** Current surface nodes in positional head-to-tail order. */
 diff --git a/packages/llm/token-meter/tests/token-meter.spec.ts b/packages/llm/token-meter/tests/token-meter.spec.ts
-index 94c3f9565b..3081ac90c7 100644
+index 14952252ea..d84928cd7b 100644
 --- a/packages/llm/token-meter/tests/token-meter.spec.ts
 +++ b/packages/llm/token-meter/tests/token-meter.spec.ts
 @@ -188,6 +188,7 @@ describe('TokenMeter pricing', () => {

@@ -12,9 +12,9 @@
 
 ## 开始之前
 
-- 使用**干净的 DSH 0.3.0-rc.5 checkout**。不要给日常使用的 checkout 打补丁，除非你能安全地重建它。
+- 使用**干净的 DSH 0.4.0-rc.1 checkout**。不要给日常使用的 checkout 打补丁，除非你能安全地重建它。
 - 使用单独的测试 profile（例如 `web-forgetting`），避免补丁影响正常 profile。
-- 准备 Git、Node.js（`^24.22.3` 或 `>=26.13.1`，DSH 0.3.0-rc.5 的宿主引擎要求）、pnpm。
+- 准备 Git、Node.js（`^24.22.3` 或 `>=26.13.1`，DSH 0.4.0-rc.1 的宿主引擎要求）、pnpm。
 - 打补丁前先建分支或提交，保证一条命令可以回滚。
 - 在插件目录运行 `npm run check:patch`。宿主补丁必须是 LF；CRLF 副本会让
   `git apply --check` 在 LF checkout 上把每个 hunk 都判为不匹配。
@@ -27,7 +27,7 @@ git status --short
 node -p "require('./package.json').version"
 ```
 
-预期版本是 `0.3.0-rc.5`。版本不同，补丁可能无法应用；请 rebase 或使用匹配的 beta 版本。
+预期版本是 `0.4.0-rc.1`。版本不同，补丁可能无法应用；请 rebase 或使用匹配的 beta 版本。
 
 ## 2. 应用补丁
 
@@ -42,9 +42,9 @@ diff 应显示消息装饰服务、agent-loop 调用点、token meter 改动。�
 ### Windows PowerShell
 
 ```powershell
-cd G:\develop\ai-projects\deepseek-harness
-git apply --check G:\develop\ai-projects\dsh-context-forgetting\patches\dsh-model-message-decoration.patch
-git apply G:\develop\ai-projects\dsh-context-forgetting\patches\dsh-model-message-decoration.patch
+cd C:\path\to\deepseek-harness
+git apply --check C:\path\to\dsh-context-forgetting\patches\dsh-model-message-decoration.patch
+git apply C:\path\to\dsh-context-forgetting\patches\dsh-model-message-decoration.patch
 git diff --stat
 ```
 

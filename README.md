@@ -20,10 +20,12 @@
 
 ## 环境要求
 
-- DeepSeek Harness **0.3.0-rc.5**（tag `dsh-v0.3.0-rc.5`，`42235f1263`），并应用
+- DeepSeek Harness **0.4.0-rc.1**（tag `dsh-v0.4.0-rc.1`，`a27af8b272`），并应用
   [`patches/dsh-model-message-decoration.patch`](patches/dsh-model-message-decoration.patch)。
   原生 DSH 没有这个装饰接缝；没有运行时回退。只安装插件不够，必须重建宿主。
-- Node.js **^24.22.3 或 >=26.13.1**（DSH 0.3.0-rc.5 的宿主引擎要求）。
+- Node.js **^24.22.3 或 >=26.13.1**（DSH 0.4.0-rc.1 的宿主引擎要求）。
+- DSH 0.4.0-rc.1 的 `llm-retry` 已默认重试 `INVALID_TOOL_ARGUMENTS`；插件为 0.3.x
+  保留的 `agent/request-error` 重试监听在新宿主上不会触发，无需额外配置。
 - Web profile；客户端依赖 `package.json` 中列出的 sidebar/session/locale UI 包。
 - bundle patch 关闭官方**自动压缩**（`compaction-basic.auto: false`），保留手动
   `/compact`，并关闭原位 surface 改写器（`tool-result-pruner`、`image-offload`）。
